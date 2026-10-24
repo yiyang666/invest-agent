@@ -61,7 +61,10 @@ universe:
 
 allocation:
   min_core_weight_pct: 60
-  max_high_volatility_satellite_weight_pct: 10
+  max_high_volatility_satellite_weight_pct: 15
+  gold_weight_band_pct: [5, 10]
+  satellite_weight_band_pct: [0, 15]
+  short_bond_weight_band_pct: [15, 35]
   min_liquidity_or_defensive_weight_pct: 15
   provisional_liquidity_or_defensive_weight_pct: 30
   selected_research_target:

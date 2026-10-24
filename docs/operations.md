@@ -74,7 +74,7 @@ QDII当前路由事实位于 `config/qdii_purchase_route_pool_v1.json`。同一�
 
 .conda-env/bin/python -m invest_agent.market_data.cli collect-guchacha-breadth
 
-# 金十精简链路；JIN10_MCP_TOKEN由环境变量或受控钥匙串启动层提供
+# 金十精简链路；JIN10_MCP_TOKEN由环境变量或项目私有数据库启动层提供
 .conda-env/bin/python -m invest_agent.market_data.cli collect-jin10-quotes
 .conda-env/bin/python -m invest_agent.market_data.cli collect-jin10-calendar
 
@@ -86,7 +86,7 @@ QDII当前路由事实位于 `config/qdii_purchase_route_pool_v1.json`。同一�
 
 ## 可观察的日/周/月/季统一数据维护
 
-系统不为四种频率创建四个会话。一个名为`Invest Agent 数据更新总控`的Codex heartbeat在同一固定维护会话于工作日22:35和23:35各触发一次，通过`run_data_maintenance_cli.sh`加载环境凭证后，仍只依次运行统一CLI的`plan`和`run-due`。22:35只会命中22:30到期的只读持仓快照；23:35再命中23:30到期的基金净值和市场数据。确定性代码根据本地状态判断应运行哪些作业：
+系统不为四种频率创建四个会话。`Invest Agent 数据更新总控`的本机配置在工作日23:00触发一次；只读持仓、基金净值及日/周/月/季市场作业统一在22:55到期，通过`run_data_maintenance_cli.sh`依次运行`plan`和`run-due`。维护完成后，`scripts/send_data_maintenance_digest.py --report <本次报告路径>`生成一条合并的飞书数据维护与持仓日报。确定性代码根据本地状态判断应运行哪些作业。23:00时尚未发布的净值如实标记为陈旧或待更新，当晚不安排第二次补采；需要更完整的当晚净值时应手工检查而非静默宣称已更新。
 
 - 工作日：基金净值、股叉叉全A股聚合宽度、国债收益率、外汇、两融、金十精选跨资产报价和本周财经日历；
 - 每周：数据目录、指数估值、前瞻PE和行业拥挤度；
@@ -108,7 +108,7 @@ Codex任务的版本化提示词位于`config/codex_data_update_automation_v1.md
 
 “今天该跑什么”不是Agent判断：CLI以`Asia/Shanghai`当前时间（或显式`--as-of`）检查每个作业的频率、目标星期/日期/时间，生成日、ISO周、月或季度周期键，再与状态文件中的`last_success_period`比较。只有已到时且本周期尚未成功的作业进入`due_jobs`。当前heartbeat是周一至周五；基金净值和高频市场序列均按工作日运行，月/季任务在标称日期落到周末时于下个工作日补跑。市场序列每次读取最近窗口，能补入期间遗漏的观察，但补采不能伪装成当日首次观测；完全错过的周频快照也不能在下周一还原。
 
-`scripts/run_scheduled_data_maintenance.sh`及`config/launchd/com.example.invest-agent.data-maintenance.plist.example`保留为未来零LLM备用，当前不得加载。若未来切换到launchd，先暂停Codex数据总控，再完成Keychain凭证与本地任务验收；两个触发器不能并行。
+`scripts/run_scheduled_data_maintenance.sh`及`config/launchd/com.example.invest-agent.data-maintenance.plist.example`保留为未来零LLM备用，当前不得加载。若未来切换到launchd，先暂停Codex数据总控，再完成项目私有凭证与本地任务验收；两个触发器不能并行。
 
 检查本地备用任务是否误加载：
 

@@ -57,6 +57,10 @@
 
 `invest_agent.data.sync_cli`负责基金全集增量同步，支持`--dry-run`。基金全集由政策基金、当前可购路由、研究候选和真实持仓合并；不支持交易的基金不会进入购买候选，但已有持仓仍会更新净值。
 
+`invest_agent.data.identity.FundIdentityRegistry` 只读已发布的基金身份元数据与显式事故隔离目录。6211 内核生成建议前核对代码及名称；隔离基金不能因改名自动恢复准入。Web 将受影响旧清单和回测标为失效，保留历史反馈。2026-10-22 的012321事故处理及卫星新增建议暂停状态见 [ADR-0049](decisions/ADR-0049-fund-identity-quarantine.md)。
+
+当前卫星观察池保留19条C类路线，另2只科技对照与1只卫星产业前瞻，共22个代码。同一行业允许多个产业链、地域或指数风格方向并列观察；国证机器人020894与中证机器人014881均保留，只对同一基金A/C去重。6条全球/港股路线已核验当轮日容量≥1000元，13条区域路线额度待确认。行业总暴露在后续组合层评估；仅因行业相同或可能重叠不足以删除观察标的。费用与身份门禁、历史留存及实际持仓同步继续有效。2026-10-23按用户选择以1200元资金垫运行内核，并恢复统一19条本地研究评分；评分要求身份通过、至少201条净值且最新净值不超过7个日历日。渠道资格与评分分列，评分恢复不自动解除卫星申赎建议门禁或开启交易；运行开关见`config/6211_runtime_policy_v1.json`。研究回测仍通过独立冻结规格运行。见 [修订记录](../strategies/proposals/satellite_pool_consolidation_2026_10_22.md)与[ADR-0051](decisions/ADR-0051-6211-frozen-pool-research.md)。
+
 `invest_agent.market_data.cli`提供：
 
 - `probe`：只做schema发现，先归档但不发布；
@@ -78,6 +82,8 @@
 `invest_agent.market_regime.cli`从本地隔离表生成`GlobalMarketStateSnapshot`。当前v0.5冻结趋势、估值、宏观增长、流动性/利率、风险压力、市场宽度、拥挤/资金流七轴；缺失轴计入分母而不是静默删除。中港美欧日趋势与平均回撤使用显式基金代理，NFCI补美国金融条件，股叉叉全A聚合补中国宽度，美国非农与失业率历史分位补就业周期，31行业综合拥挤中位数补定位轴。日本估值、欧洲/日本增长周期、全球宽度和跨市场资金流仍缺。覆盖低于60%返回`insufficient_evidence`，正式资格还要求至少80%覆盖、全部严格点时和两个独立来源。该CLI与基于基金NAV的`metrics market-state`是两个不同对象。
 
 ### 2.2 指标CLI
+
+6211新池研究入口为`.conda-env/bin/python scripts/run_6211_pool_research.py`，当前默认读取`strategies/specs/research/cashflow_6211_v2_1_1_buffer_research.json`，统一全球19条C类路线、核心A/C独立可购，不再做区域拆分。当前补充实验只比较1200/2000元期初及常设资金垫，复用上一轮冻结SQLite和费用，单列新增800元本金；输出私有日账本、交易与重放校验。旧规格保留供显式历史重放，研究未登记为正式策略，也不解除旧012321证据隔离。见[ADR-0051](decisions/ADR-0051-6211-frozen-pool-research.md)及[资金垫评审](../strategies/proposals/6211_buffer_1200_2000_review_2026_10_23.md)。
 
 `invest_agent.metrics.cli`子命令：
 
@@ -201,6 +207,8 @@ Codex自身提供的浏览器、网页、文档等通用工具属于运行环境
 
 “策略回测”提供搜索基金、月供与权重配置、新增资金补低配/固定比例分配、离线执行、保存加载实验与最多六组净值叠加。直接复用既有事件回测引擎和净值质量门禁，所有实验保持 `research_only`；实验独立保存到私有 SQLite，不改变真实持仓或登记策略。规则与限制见 [使用说明](local-web.md#策略回测-v10) 和 [ADR-0039](decisions/ADR-0039-web-backtest-experiments.md)。
 
-“6211 试运行”目前仅有核心定投计划的本机人工登记：逐基金记录同花顺设置的频率、日期与每次金额，追加修订保存在私有 SQLite，并对照最新持仓快照。它不能从爱基金读取计划设置或修改同花顺计划；交易记录归档与实际扣款核对尚未接入，页面如实显示缺口。详见 [使用说明](local-web.md#6211-试运行核心定投登记) 与 [ADR-0041](decisions/ADR-0041-manual-core-dca-web-registry.md)。
+“6211 试运行”提供核心定投计划的本机人工登记、已归档当月渠道交易汇总核对、最新已确认持仓比例、卫星候选基金本地研究评分与行业背景。登记追加修订保存在私有 SQLite；只读交易事实由持仓快照携带，缺当月归档时页面不填造数据。当前 `cashflow_6211@2.1.0` 是已登记的人工收敛试运行版本，策略库绑定五组历史消融结果；`2.2.0` 是未来 10 万元以上规模的储备版，不自动切换。工作日 23:00 数据总控已与 6211 巡检分离；当前不会由该任务发送申赎提醒，巡检需另行收敛和启用。页面不能从爱基金读取完整定投计划设置、修改同花顺计划或提交交易。详见 [使用说明](local-web.md#6211-试运行核心定投登记)、[ADR-0041](decisions/ADR-0041-manual-core-dca-web-registry.md) 与 [ADR-0047](decisions/ADR-0047-single-nightly-data-controller.md)。
 
-`scripts/run_local_web.sh` 启动仅监听 `127.0.0.1:8765` 的本机看板：监控基金、分类、带区间收益率的业绩走势、基于本地已发布净值确定性计算并与同花顺多基金样本核对的13期简单RSI、每日持仓快照、策略库、宏观市场、更新状态与接口配置。数据视图只读本地仓和已有配置；远程数据动作仍限定为已审查采集链。“接口配置”只负责首次部署或换 token 时把股叉叉和金十令牌写入 macOS 钥匙串，状态接口不取回密文，不改变原有采集、维护或调度流程。网页没有交易、账户写入或模型接口。RSI与跟踪指数PE TTM五年估值分位是两类指标；当前网页只提供前者。持仓由统一维护的 `portfolio_daily` 作业调用已审查只读 CLI，脱敏后写入 SQLite。详见 [使用说明](local-web.md)、[ADR-0034](decisions/ADR-0034-local-readonly-investment-web.md)、[ADR-0036](decisions/ADR-0036-manual-market-quote-refresh.md) 与 [ADR-0037](decisions/ADR-0037-local-keychain-integration-configuration.md)。
+`scripts/run_local_web.sh` 启动仅监听 `127.0.0.1:8765` 的本机看板：监控基金、分类、带区间收益率的业绩走势、基于本地已发布净值确定性计算并与同花顺多基金样本核对的13期简单RSI、每日持仓快照、策略库、宏观市场、更新状态与接口配置。数据视图只读本地仓；“接口配置”只允许将股叉叉和金十市场令牌写入权限受限的 `data/private/market_credentials.sqlite3`，状态接口只返回存在与否。维护和金十刷新脚本直接从该库取得令牌，仍只运行受审查采集链。网页没有交易、账户写入或模型接口。RSI与跟踪指数PE TTM五年估值分位是两类指标；当前网页只提供前者。持仓由统一维护的 `portfolio_daily` 作业调用已审查只读 CLI，脱敏后写入 SQLite。详见 [使用说明](local-web.md)、[ADR-0034](decisions/ADR-0034-local-readonly-investment-web.md)、[ADR-0036](decisions/ADR-0036-manual-market-quote-refresh.md) 与 [ADR-0045](decisions/ADR-0045-project-local-market-credentials.md)。
+
+`invest_agent.market_credentials` 是项目私有市场令牌的固定采集入口。它只为统一维护 CLI 和金十精选报价采集提供环境变量；不接受网页传来的命令、基金代码或账户操作。爱基金凭证不由此模块读取。
