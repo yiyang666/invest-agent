@@ -627,29 +627,49 @@ class Cashflow6211Tests(unittest.TestCase):
         self.assertEqual(reg_exp["erp_regime"], "low_odds_equity_expensive")
         self.assertEqual(reg_exp["sat_total_cap_pct"], 12.0)
         self.assertEqual(reg_exp["sat_single_cap_pct"], 6.0)
-        self.assertEqual(reg_exp["target_gold_pct"], 10.0)
-        self.assertEqual(reg_exp["effective_bond_target_pct"], 27.0)
+        self.assertEqual(reg_exp["target_gold_pct"], 7.5)
+        self.assertEqual(reg_exp["effective_bond_target_pct"], 29.5)
         self.assertFalse(reg_exp["should_preload_ammo"])
 
-        # 4) v2.3.1 Decoupled Gold: Even if satellite weight >= 12%, Gold target is NOT compressed to 5.0%
-        reg_decoupled = evaluate_v23_dynamic_non_core_regime(
+        # 4) v2.3.1 Scheme 3 Decoupled Gold: Gold target is 100% invariant to both satellite weight and ERP
+        for test_erp in (5.00, 5.50, 6.20):
+            for test_sat_val in (0.0, 10000.0):
+                reg_decoupled = evaluate_v23_dynamic_non_core_regime(
+                    total_assets_cny=70000.0,
+                    erp_pct=test_erp,
+                    gold_rsi_13=60.0,
+                    gold_above_ma200=True,
+                    current_satellite_value_cny=test_sat_val,
+                    current_bond_value_cny=12000.0,
+                    matured_free_bond_cny=12000.0,
+                    discretionary_wallet_cny=1500.0,
+                    wallet_buffer_target_cny=1200.0,
+                    stage1_pit_count=0,
+                    month_sat_buys_used=1,
+                    sniper_score=68.0,
+                    channel_daily_cap_cny=1000.0,
+                )
+                self.assertEqual(reg_decoupled["target_gold_pct"], 7.5)
+
+        # 5) Post-sweep window (day >= 25) suppresses Stage-1 ammo preload to prevent ping-pong bond redemptions
+        reg_post_sweep = evaluate_v23_dynamic_non_core_regime(
             total_assets_cny=70000.0,
-            erp_pct=5.50,  # neutral ERP
-            gold_rsi_13=60.0,
+            erp_pct=6.15,
+            gold_rsi_13=55.0,
             gold_above_ma200=True,
-            current_satellite_value_cny=10000.0,  # 14.3% > 12.0%
-            current_bond_value_cny=12000.0,
-            matured_free_bond_cny=12000.0,
-            discretionary_wallet_cny=1500.0,
+            current_satellite_value_cny=3500.0,
+            current_bond_value_cny=18000.0,
+            matured_free_bond_cny=18000.0,
+            discretionary_wallet_cny=1300.0,
             wallet_buffer_target_cny=1200.0,
-            stage1_pit_count=0,
-            month_sat_buys_used=1,
-            sniper_score=68.0,
-            channel_daily_cap_cny=1000.0,
+            stage1_pit_count=3,
+            month_sat_buys_used=0,
+            sniper_score=74.0,
+            channel_daily_cap_cny=2500.0,
+            is_post_sweep_window=True,
         )
-        self.assertEqual(reg_decoupled["sat_total_cap_pct"], 15.0)
-        # In v2.3.0 this was forced down to 5.0%; in v2.3.1 decoupled gold it stays at trend hold 7.5%
-        self.assertEqual(reg_decoupled["target_gold_pct"], 7.5)
+        self.assertFalse(reg_post_sweep["should_preload_ammo"])
+        self.assertEqual(reg_post_sweep["recommended_preload_redeem_cny"], 0.0)
 
 
 if __name__ == '__main__':

@@ -20,7 +20,7 @@ class CoreDcaServiceTests(unittest.TestCase):
         self.assertEqual(versions, ["2.3.1", "2.3.0", "2.2.0", "2.1.0", "2.0.0", "1.1.0", "0.2.0"])
         bound_v231 = Dashboard(root).backtests()[("cashflow_6211", "2.3.1")]
         self.assertEqual(bound_v231["profile_id"], "v2_3_1_dynamic_coupled")
-        self.assertAlmostEqual(bound_v231["metrics"]["xirr_pct"], 10.897, places=2)
+        self.assertAlmostEqual(bound_v231["metrics"]["xirr_pct"], 11.115, places=2)
         bound_v23 = Dashboard(root).backtests()[("cashflow_6211", "2.3.0")]
         self.assertEqual(bound_v23["profile_id"], "v2_3_dynamic_coupled")
         self.assertAlmostEqual(bound_v23["metrics"]["xirr_pct"], 10.856, places=2)

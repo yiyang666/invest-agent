@@ -304,6 +304,70 @@ def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) 
     return max(0, (today - ref).days)
 
 
+def _estimate_matured_bond_cny(fund_code: str, current_bond_val: float, portfolios: list[dict], today: date) -> float:
+    """Estimate FIFO 30-day matured (0-fee) bond value by subtracting recent (<30d) buys."""
+    if current_bond_val <= 0.0:
+        return 0.0
+    seen_orders: set[tuple[str, str, float]] = set()
+    recent_30d_buys = 0.0
+    for snap in reversed(portfolios):
+        tr = snap.get("trade_reconciliation") or {}
+        for order in tr.get("recent_orders", []):
+            if order.get("fund_code") != fund_code or order.get("trade_type") not in {"buy", "aip"}:
+                continue
+            status = str(order.get("status") or "").lower()
+            if status in {"revoked", "canceled", "cancelled", "failed", "rejected", "已撤单", "失败"}:
+                continue
+            c_str = str(order.get("confirm_date") or order.get("accept_date") or "")[:10]
+            try:
+                c_dt = date.fromisoformat(c_str)
+                amt = float(order.get("amount_cny") or order.get("amount") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            if amt <= 0.0 or not math.isfinite(amt):
+                continue
+            dedup_key = (
+                str(order.get("order_id") or ""),
+                str(order.get("accept_date") or c_str)[:10],
+                round(amt, 2),
+            )
+            if dedup_key in seen_orders:
+                continue
+            seen_orders.add(dedup_key)
+            if 0 <= (today - c_dt).days < 30:
+                recent_30d_buys += amt
+    return round(max(0.0, float(current_bond_val) - recent_30d_buys), 2)
+
+
+def _month_end_sweep_status(tr: dict, today: date) -> dict[str, bool]:
+    """Check whether month-end (day >= 25) gold or bond sweep orders were already submitted this month."""
+    gold_swept = False
+    bond_swept = False
+    month_prefix = today.strftime("%Y-%m")
+    for order in tr.get("recent_orders", []) if isinstance(tr, dict) else []:
+        if not isinstance(order, dict):
+            continue
+        status = str(order.get("status") or "").lower()
+        if status in {"revoked", "canceled", "cancelled", "failed", "rejected", "已撤单", "失败"}:
+            continue
+        dt_str = str(order.get("accept_date") or order.get("confirm_date") or "")[:10]
+        if not dt_str.startswith(month_prefix):
+            continue
+        try:
+            dt = date.fromisoformat(dt_str)
+        except ValueError:
+            continue
+        if dt.day < 25:
+            continue
+        code = str(order.get("fund_code") or "")
+        ttype = str(order.get("trade_type") or "").lower()
+        if code == "000216" and ttype in {"buy", "aip", "sell", "redeem"}:
+            gold_swept = True
+        elif code == "006932" and ttype in {"buy", "aip"}:
+            bond_swept = True
+    return {"gold_swept": gold_swept, "bond_swept": bond_swept}
+
+
 def _satellite_purchase_evidence(tr: dict, today: date, snapshot_as_of: str, theme_map=None) -> tuple[set[str], str | None]:
     """Use the full monthly aggregate, including accepted but unconfirmed buys."""
     try:
@@ -454,7 +518,7 @@ def evaluate_daily_kernel_6211(
     gold_sig = sat_data.get("defensive_signals", {}).get("gold_000216", {})
     g_rsi = float(gold_sig.get("rsi_13") or 50.0)
     g_above_ma200 = bool(gold_sig.get("above_ma200", True))
-    bond_free_cny = bond_val if _estimate_holding_days("006932", portfolios, today) >= 30 else 0.0
+    bond_free_cny = _estimate_matured_bond_cny("006932", bond_val, portfolios, today)
     stage1_pit_routes = [
         r for r in sat_data.get("candidate_routes", [])
         if (r.get("signal") or {}).get("stage") == "stage1_trough_watch"
@@ -472,6 +536,7 @@ def evaluate_daily_kernel_6211(
         wallet_buffer_target_cny=wallet_buffer_target,
         stage1_pit_count=len(stage1_pit_routes),
         month_sat_buys_used=len(month_sat_triggered_codes),
+        is_post_sweep_window=(today.day >= 25),
     )
 
     is_month_end_window = 25 <= today.day <= 28
@@ -803,7 +868,7 @@ def evaluate_daily_kernel_6211(
                 ),
             })
 
-    # --- RULE 5: Month-End Sweep (25th ~ 28th) Gold Regime & Coupled 40% Non-Core Short Bond Reservoir ---
+    # --- RULE 5: Month-End Sweep (25th ~ 28th) Scheme 3 Gold 7.5% Center & Coupled Short Bond Reservoir ---
     target_gold_pct = v23_regime["target_gold_pct"]
     gold_regime_label = v23_regime["gold_regime_label"]
     gold_overheat = sleeves["gold"]["weight_pct"] > 9.0 and g_rsi >= 75.0
@@ -811,54 +876,57 @@ def evaluate_daily_kernel_6211(
     bond_target_pct = v23_regime["effective_bond_target_pct"]
     bond_gap_cny = round(max(0.0, total_assets * (bond_target_pct / 100.0) - bond_val), 2)
     extra_sweep_ammo_cny = v23_regime["extra_sweep_ammo_cny"]
+    sweep_status = _month_end_sweep_status(tr, today)
 
     if is_month_end_window:
-        if gold_overheat:
-            harvest_gold_cny = round(gold_val - total_assets * 0.075, 2)
-            if harvest_gold_cny >= 200.0:
-                instructions.append({
-                    "rule_id": "rule5_gold_overheat_harvest",
-                    "priority": "P2 · 月末黄金超配过热收割",
-                    "action": "redeem",
-                    "fund_code": "000216",
-                    "fund_name": "华安黄金ETF联接A",
-                    "recommended_amount_cny": harvest_gold_cny,
-                    "funding_source": "赎回超 7.5% 中枢部分回流 006932 短债",
-                    "reason": f"黄金占比 {sleeves['gold']['weight_pct']}% > 9% 且 RSI13={g_rsi:.1f} >= 75 极度过热。",
-                })
-        elif gold_gap_cny >= 100.0 and excess_above_buffer >= 200.0:
-            g_buy = round(min(excess_above_buffer * 0.30, gold_gap_cny, 550.0), 2)
-            if g_buy >= 100.0:
-                instructions.append({
-                    "rule_id": "rule5_month_end_gold_gap",
-                    "priority": "P2 · 月末黄金动态补缺",
-                    "action": "buy",
-                    "fund_code": "000216",
-                    "fund_name": "华安黄金ETF联接A",
-                    "recommended_amount_cny": g_buy,
-                    "funding_source": "超出 ¥1,200 缓冲垫的月末结余",
-                    "reason": f"月末归集窗口：{gold_regime_label}，黄金目标缺口 ¥{gold_gap_cny:.2f}。",
-                })
-        after_gold_excess = round(
-            excess_above_buffer - sum(
-                i["recommended_amount_cny"] for i in instructions if i["rule_id"] == "rule5_month_end_gold_gap"
-            ),
-            2,
-        )
-        rem_for_bond = round(min(max(0.0, after_gold_excess - extra_sweep_ammo_cny), bond_gap_cny), 2)
-        if rem_for_bond >= 100.0:
-            instructions.append({
-                "rule_id": "rule5_month_end_bond_sweep",
-                "priority": "P3 · 月末三态耦合短债归集",
-                "action": "buy",
-                "fund_code": "006932",
-                "fund_name": "平安0-3年政策性金融债A",
-                "recommended_amount_cny": rem_for_bond,
-                "funding_source": f"活期宝保留定投预留 + ¥{wallet_buffer_target + extra_sweep_ammo_cny:.0f} 机动弹药后的净结余",
-                "reason": (
-                    f"每月 25~28 日按 v2.3 三态耦合目标（短债动态目标 {bond_target_pct:.1f}%，缺口 ¥{bond_gap_cny:.0f}）归集闲置现金至 006932 短债。"
+        if not sweep_status["gold_swept"]:
+            if gold_overheat:
+                harvest_gold_cny = round(gold_val - total_assets * 0.075, 2)
+                if harvest_gold_cny >= 200.0:
+                    instructions.append({
+                        "rule_id": "rule5_gold_overheat_harvest",
+                        "priority": "P2 · 月末黄金超配过热收割",
+                        "action": "redeem",
+                        "fund_code": "000216",
+                        "fund_name": "华安黄金ETF联接A",
+                        "recommended_amount_cny": harvest_gold_cny,
+                        "funding_source": "赎回超 7.5% 中枢部分回流 006932 短债",
+                        "reason": f"黄金占比 {sleeves['gold']['weight_pct']}% > 9% 且 RSI13={g_rsi:.1f} >= 75 极度过热。",
+                    })
+            elif gold_gap_cny >= 100.0 and excess_above_buffer >= 200.0:
+                g_buy = round(min(excess_above_buffer * 0.60, gold_gap_cny, 1200.0), 2)
+                if g_buy >= 100.0:
+                    instructions.append({
+                        "rule_id": "rule5_month_end_gold_gap",
+                        "priority": "P2 · 月末黄金 7.5% 中枢优先补缺",
+                        "action": "buy",
+                        "fund_code": "000216",
+                        "fund_name": "华安黄金ETF联接A",
+                        "recommended_amount_cny": g_buy,
+                        "funding_source": "超出 ¥1,200 缓冲垫的月末结余 (优先分配上限 60% / ¥1,200)",
+                        "reason": f"月末归集窗口：{gold_regime_label}，黄金目标缺口 ¥{gold_gap_cny:.2f}，按方案3缺口优先制补齐。",
+                    })
+        if not sweep_status["bond_swept"]:
+            after_gold_excess = round(
+                excess_above_buffer - sum(
+                    i["recommended_amount_cny"] for i in instructions if i["rule_id"] == "rule5_month_end_gold_gap"
                 ),
-            })
+                2,
+            )
+            rem_for_bond = round(min(max(0.0, after_gold_excess - extra_sweep_ammo_cny), bond_gap_cny), 2)
+            if rem_for_bond >= 100.0:
+                instructions.append({
+                    "rule_id": "rule5_month_end_bond_sweep",
+                    "priority": "P3 · 月末三态耦合短债归集",
+                    "action": "buy",
+                    "fund_code": "006932",
+                    "fund_name": "平安0-3年政策性金融债A",
+                    "recommended_amount_cny": rem_for_bond,
+                    "funding_source": f"活期宝保留定投预留 + ¥{wallet_buffer_target + extra_sweep_ammo_cny:.0f} 机动弹药后的净结余",
+                    "reason": (
+                        f"每月 25~28 日按 v2.3.1 三态耦合目标（短债动态目标 {bond_target_pct:.1f}%，缺口 ¥{bond_gap_cny:.0f}）归集闲置现金至 006932 短债。"
+                    ),
+                })
 
     # Top-5 overall sniper leaderboard for visibility
     all_ranked_routes = sorted(

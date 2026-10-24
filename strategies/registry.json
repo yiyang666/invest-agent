@@ -379,13 +379,13 @@
       "mode": "research_only",
       "spec": {
         "path": "strategies/specs/cashflow_6211_v2_3_1.json",
-        "sha256": "09f4037a956ca8026d3f41e577c0aec2e6c53a1f2f35d7f3ff3c8122f3676e82"
+        "sha256": "cea52e9fb17bf33eed63d6dac16067cbe226e5791dc631d93bd647883c50dce1"
       },
       "evidence": {
         "status": "converged_v2_3_1_decoupled_gold_manual_trial_backtest",
         "disposition": "display_current_trial_with_human_broker_execution_only",
         "primary_report_path": "strategies/proposals/cashflow_6211_converged_v2_3_1_review.md",
-        "primary_report_sha256": "f0bb0748cdbd9d48965221560a323ef6402536dd680d9c9582e64d267225a018",
+        "primary_report_sha256": "a425cf37f0e72ea9749112bbbe7bb0202d7352c5c9be1525c3d4e93ccc2afdf1",
         "historical_visibility": "historical_visibility_assumed",
         "prospective_oos": "less_than_12_months",
         "manual_operation": "user_executes_broker_trades_after_review"

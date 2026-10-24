@@ -864,24 +864,30 @@ def evaluate_v23_dynamic_non_core_regime(
     month_sat_buys_used: int = 0,
     sniper_score: float = 0.0,
     channel_daily_cap_cny: float = 1000.0,
+    is_post_sweep_window: bool = False,
 ) -> dict:
-    """v2.3 Option 2 (Model C) ERP-Coupled 40% Non-Core Regime & Stage-1 Proactive Ammo Pre-load:
+    """v2.3.1 Scheme 3 (Solid 7.5% Gold Center + ERP-Coupled Satellite/Bond & Closed-Loop Pre-load):
 
     1) ERP-Linked Satellite Cap & Single-Position Cap:
        - Expensive / Low-Odds (ERP <= 5.25%): Sat total cap = 12.0%, single cap = 6.0%
        - Neutral (5.25% < ERP < 5.80% or None): Sat total cap = 15.0%, single cap = 7.5%
        - Cheap / High-Odds (ERP >= 5.80%): Sat total cap = 20.0%, single cap = 9.0%
-    2) Dynamic Gold (5.0% ~ 10.0%) & Coupled Short Bond (10.0% ~ 35.0%):
-       - Gold target: 5.0% (overbought/below MA200/sat>=12%), 10.0% (uptrend dip or expensive ERP), else 7.5%
+    2) Scheme 3 Pure Strategic Gold Center (7.5% Anchor) & Coupled Short Bond (10.0% ~ 35.0%):
+       - Gold target is 100% determined by its own trend (MA200) and RSI13, completely decoupled
+         from A-share ERP and satellite weight:
+         * 7.5% solid center when `gold_above_ma200 and gold_rsi_13 < 75.0`
+         * 5.0% defensive floor when `not gold_above_ma200 or gold_rsi_13 >= 75.0`
+         * Month-end cashflow priority fills the 7.5% gap up to `min(available * 60%, ¥1,200, gap)`
+           without redeeming short bonds; overheat (>9.0% & RSI>=75) harvests back to 7.5% into short bond.
        - Bond target: max(10.0%, 40.0% - Gold target - Sat actual/target), hard floor = 10.0%
     3) Score-Tiered Tranche Sizing (bounded by route channel daily cap):
        - ERP >= 5.80% and sniper_score >= 72.0 -> desired ¥2,200
        - sniper_score >= 66.0                  -> desired ¥1,600
        - otherwise                             -> desired ¥1,200
        - Effective single-day buy is bounded by `channel_daily_cap_cny` (e.g., ¥1,000 on QDII C-shares)
-    4) Stage-1 Proactive Ammo Pre-load (T+2 Bond Redemption Bridge):
-       - When stage1_pit_count >= 2 AND month_sat_buys_used < 2, target tactical cash is
-         `wallet_buffer_target_cny + min(2500, sat_remaining_room_cny)`.
+    4) Stage-1 Proactive Ammo Pre-load (T+2 Bond Redemption Bridge, paused during/after month-end sweep):
+       - When `not is_post_sweep_window`, `stage1_pit_count >= 2` AND `month_sat_buys_used < 2`,
+         target tactical cash is `min(2500, sat_remaining_room_cny)`.
        - If discretionary_wallet_cny falls short by >= ¥300, proactively redeem matured (0-fee)
          006932 short bond down to the 10.0% bond floor before Stage-2 triggers.
     """
@@ -907,17 +913,14 @@ def evaluate_v23_dynamic_non_core_regime(
         sat_single_cap_pct = 7.5
         extra_sweep_ammo_cny = 1300.0 if stage1_pit_count >= 2 else 600.0
 
-    # v2.3.1 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
-    # completely independent of A-share satellite allocations.
+    # v2.3.1 Scheme 3 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
+    # completely independent of A-share ERP and satellite allocations.
     if gold_rsi_13 >= 75.0 or not gold_above_ma200:
         target_gold_pct = 5.0
         gold_regime_label = "防守底仓态 (目标 5.0%)"
-    elif gold_above_ma200 and (gold_rsi_13 <= 55.0 or erp_regime == "low_odds_equity_expensive"):
-        target_gold_pct = 10.0
-        gold_regime_label = "上升趋势吸筹/避险态 (目标 10.0%)"
     else:
         target_gold_pct = 7.5
-        gold_regime_label = "趋势持有态 (目标 7.5%)"
+        gold_regime_label = "固态中枢持有态 (目标 7.5%)"
 
     bond_floor_pct = 10.0
     bond_ceiling_pct = round(max(bond_floor_pct, 40.0 - target_gold_pct - sat_weight_pct), 2)
@@ -952,7 +955,12 @@ def evaluate_v23_dynamic_non_core_regime(
     )
     should_preload_ammo = False
     recommended_preload_redeem_cny = 0.0
-    if stage1_pit_count >= 2 and month_sat_buys_used < 2 and sat_remaining_room_cny >= 200.0:
+    if (
+        not is_post_sweep_window
+        and stage1_pit_count >= 2
+        and month_sat_buys_used < 2
+        and sat_remaining_room_cny >= 200.0
+    ):
         target_ammo_cny = min(2500.0, sat_remaining_room_cny)
         available_tactical_ammo = max(0.0, float(discretionary_wallet_cny))
         shortfall_ammo = round(max(0.0, target_ammo_cny - available_tactical_ammo), 2)
@@ -970,6 +978,8 @@ def evaluate_v23_dynamic_non_core_regime(
         "sat_remaining_room_cny": sat_remaining_room_cny,
         "target_gold_pct": target_gold_pct,
         "gold_regime_label": gold_regime_label,
+        "gold_monthly_buy_cap_cny": 1200.0,
+        "gold_cashflow_share_cap": 0.60,
         "bond_floor_pct": bond_floor_pct,
         "bond_ceiling_pct": bond_ceiling_pct,
         "effective_bond_target_pct": effective_bond_target_pct,

@@ -3,7 +3,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from invest_agent.decision.kernel_6211 import _satellite_purchase_evidence, evaluate_daily_kernel_6211
+from invest_agent.decision.kernel_6211 import (
+    _estimate_matured_bond_cny,
+    _month_end_sweep_status,
+    _satellite_purchase_evidence,
+    evaluate_daily_kernel_6211,
+)
 
 
 class Kernel6211Tests(unittest.TestCase):
@@ -84,6 +89,34 @@ class Kernel6211Tests(unittest.TestCase):
                                                  {'020894':'robotics_cni'})
         self.assertIsNone(error)
         self.assertEqual(bought,{'020894'})
+
+    def test_fifo_matured_bond_only_subtracts_recent_30d_buys(self):
+        portfolios = [
+            {
+                "as_of": "2026-10-26T23:00:00+08:00",
+                "trade_reconciliation": {
+                    "recent_orders": [
+                        {"order_id": "ord-old", "fund_code": "006932", "trade_type": "buy",
+                         "accept_date": "2026-09-10", "confirm_date": "2026-09-11", "amount_cny": 5000.0, "status": "已确认"},
+                        {"order_id": "ord-new", "fund_code": "006932", "trade_type": "buy",
+                         "accept_date": "2026-10-25", "confirm_date": "2026-10-26", "amount_cny": 600.0, "status": "已确认"},
+                    ]
+                },
+            }
+        ]
+        matured = _estimate_matured_bond_cny("006932", 18000.0, portfolios, date(2026, 10, 26))
+        self.assertEqual(matured, 17400.0)
+
+    def test_month_end_sweep_idempotency_guard_detects_submitted_orders(self):
+        tr = {
+            "recent_orders": [
+                {"order_id": "g1", "fund_code": "000216", "trade_type": "buy", "accept_date": "2026-10-25", "status": "待确认"},
+                {"order_id": "b1", "fund_code": "006932", "trade_type": "buy", "accept_date": "2026-10-12", "status": "已确认"},
+            ]
+        }
+        status = _month_end_sweep_status(tr, date(2026, 10, 26))
+        self.assertTrue(status["gold_swept"])
+        self.assertFalse(status["bond_swept"])
 
 
 if __name__ == "__main__":
