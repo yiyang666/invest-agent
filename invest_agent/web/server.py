@@ -16,32 +16,41 @@ from invest_agent.aijijin_onboarding import AijijinOnboarding, AijijinOnboarding
 from invest_agent.credentials import (
     CredentialStoreError,
     INTEGRATION_SPECS,
-    KeychainCredentialStore,
+    ProjectCredentialStore,
     integration_status,
 )
 from . import read_model as _read_model_mod
 from .read_model import Dashboard
 from .backtest_service import BacktestService
 from .core_dca_service import CoreDcaService
+from .checklist_6211_service import Kernel6211Journal
 import importlib
+import ipaddress
 
 STATIC = Path(__file__).parent / "static"
 READ_MODEL_FILE = Path(__file__).parent / "read_model.py"
 
 
-def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
+def make_handler(root: Path, credential_store=None, aijijin_onboarding=None, allowed_tailnet_host=None):
     root = root.resolve()
     model = Dashboard(root)
     backtests = BacktestService(root)
     core_dca = CoreDcaService(root)
+    kernel_journal = Kernel6211Journal(root)
     backtest_lock = threading.Lock()
     cached = {"revision": None, "data": None, "rm_mtime": READ_MODEL_FILE.stat().st_mtime_ns}
     lock = threading.Lock()
     refresh_lock = threading.Lock()
     credential_lock = threading.Lock()
     aijijin_lock = threading.Lock()
-    credential_store = credential_store or KeychainCredentialStore()
+    credential_store = credential_store or ProjectCredentialStore(root)
     aijijin_onboarding = aijijin_onboarding or AijijinOnboarding(root)
+    allowed_hosts = {"localhost", "127.0.0.1"}
+    if allowed_tailnet_host is not None:
+        address = ipaddress.ip_address(allowed_tailnet_host)
+        if address not in ipaddress.ip_network("100.64.0.0/10"):
+            raise ValueError("tailnet host must be a Tailscale IPv4 address")
+        allowed_hosts.add(str(address))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -50,7 +59,7 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
         def allowed_request(self):
             # A foreign origin cannot use this private read service via DNS rebinding.
             host = self.headers.get("Host", "").split(":")[0]
-            if host not in {"localhost", "127.0.0.1"}:
+            if host not in allowed_hosts:
                 self.send_error(403)
                 return False
             origin = self.headers.get("Origin")
@@ -92,6 +101,9 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
                         self.reply(json.dumps(cached["data"], ensure_ascii=False).encode(), "application/json")
                 elif url.path == "/api/core-dca":
                     self.reply(json.dumps(core_dca.current(), ensure_ascii=False).encode(), "application/json")
+                elif url.path == "/api/kernel-6211/actions":
+                    payload = kernel_journal.current()
+                    self.reply(json.dumps(payload, ensure_ascii=False).encode(), "application/json")
                 elif url.path == "/api/dashboard-version":
                     self.reply(
                         json.dumps({"revision": model.source_revision()}).encode(),
@@ -130,6 +142,8 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
                 self.save_core_dca(False)
             elif url.path == "/api/core-dca/lock":
                 self.save_core_dca(True)
+            elif url.path == "/api/kernel-6211/actions":
+                self.save_kernel_feedback()
             elif url.path == "/api/market-refresh":
                 self.refresh_market()
             elif url.path == "/api/integrations":
@@ -207,6 +221,16 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
             except Exception:
                 self.reply(json.dumps({"error": "本地计划保存失败"}, ensure_ascii=False).encode(), "application/json", 503)
 
+        def save_kernel_feedback(self):
+            length = self.content_length(4096)
+            if length is None or not length or self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/json":
+                self.send_error(400); return
+            try:
+                result = kernel_journal.update(json.loads(self.rfile.read(length)))
+                self.reply(json.dumps(result, ensure_ascii=False).encode(), "application/json")
+            except (ValueError, TypeError, json.JSONDecodeError) as error:
+                self.reply(json.dumps({"error": str(error)}, ensure_ascii=False).encode(), "application/json", 400)
+
         def save_integration(self):
             content_length = self.content_length(8192)
             if content_length is None:
@@ -283,7 +307,7 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None):
                         if not credential_store.configured("jin10"):
                             self.reply(b'{"error":"credential_unavailable"}', "application/json", 503)
                             return
-                except CredentialStoreError:
+                except CredentialStoreError as error:
                     self.reply(b'{"error":"credential_unavailable"}', "application/json", 503)
                     return
             if not refresh_lock.acquire(blocking=False):
@@ -326,8 +350,9 @@ def main():
     parser = argparse.ArgumentParser(description="Open the private local investment dashboard")
     parser.add_argument("--workspace-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--allowed-tailnet-host", help="Tailscale IPv4 allowed through a tailnet-only TCP proxy")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.workspace_root))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.workspace_root, allowed_tailnet_host=args.allowed_tailnet_host))
     print(f"Invest Agent: http://127.0.0.1:{args.port}", flush=True)
     try:
         server.serve_forever()

@@ -1,108 +1,51 @@
 'use strict';
-let coreDcaState=null, coreDcaDraft=[];
+let coreDcaState=null, coreDcaDraft=[], kernelJournal={run:null,actions:[]};
 const coreDcaCadence={daily:'每个可扣款日',weekly:'每周',monthly:'每月'};
 
 // Collapsible module state management
 const DEFAULT_COLLAPSE_STATE = {
-  alloc: true,
-  recon: true,
-  candidates: true,
+  kernel: true,
+  alloc: false,
+  recon: false,
+  candidates: false,
   candidates_all: false,
   plans: false,
   order_log: false,
   focus: false,
   industries: false,
-  rules: false
+  rules: true
 };
 let collapseState = {...DEFAULT_COLLAPSE_STATE};
 try {
-  const saved = localStorage.getItem('invest_agent_6211_collapse_v1');
+  const saved = localStorage.getItem('invest_agent_6211_collapse_v2');
   if (saved) collapseState = Object.assign({}, DEFAULT_COLLAPSE_STATE, JSON.parse(saved));
 } catch (_) {}
 
 function saveCollapseState() {
   try {
-    localStorage.setItem('invest_agent_6211_collapse_v1', JSON.stringify(collapseState));
+    localStorage.setItem('invest_agent_6211_collapse_v2', JSON.stringify(collapseState));
   } catch (_) {}
 }
 
 function coreDcaRender(){
+  const trial=data?.trial_6211||{};
   return `<section class="intro">
     <div>
-      <h2>6211 · 全天候核心定投 + Agent 机动防御与卫星轮动（已收敛定型）</h2>
-      <p>60% 核心定投只进不出 · 40% 机动盘采用「1~24日活期宝钱包待命/T+0直买 + 25~28日月末一次性归集黄金/短债 + 免赎期优先止盈」极简双轨制。</p>
+      <h2>6211 · 核心定投与防御、卫星收敛试运行</h2>
+      <p>先核对当前策略与数据日期，再查看当日清单；执行后由渠道流水对账。</p>
     </div>
-    <span class="pill">v1.0 收敛定型 · 实盘对账已接入</span>
+    <span class="pill">试运行 v${esc(trial.version||'未载入')} · ${trial.registered?'已登记':'未进入策略注册表'}</span>
   </section>
   <div id="core-dca-root">正在读取本地计划与对账记录…</div>`;
 }
 
-const fallbackCandidateRoutes=[
-  {fund_code:'007300',fund_name:'国联安中证全指半导体产品与设备ETF联接A',theme:'半导体与算力硬件',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.08%；赎回：<7天1.5%，7-364天0.50%，≥365天0%（T+1确认/T+3到账）'},
-  {fund_code:'014880',fund_name:'天弘中证机器人ETF发起联接A',theme:'机器人与高端装备',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.30%，≥30天0.05%（T+1确认/T+3到账）'},
-  {fund_code:'012636',fund_name:'国泰中证全指软件ETF联接A',theme:'AI软件与计算机',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.75%，30-179天0.50%，≥180天0%'},
-  {fund_code:'007817',fund_name:'国泰中证全指通信设备ETF联接A',theme:'算力光模块与通信设备',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.75%，30-179天0.50%，≥180天0%'},
-  {fund_code:'019861',fund_name:'鹏华上证科创100ETF联接A',theme:'科创100硬科技宽基',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.50%，≥30天0%免赎费'},
-  {fund_code:'160646',fund_name:'鹏华中证沪港深科技龙头指数(LOF)A',theme:'跨市场科技龙头',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%；赎回：<7天1.5%，≥7天0%免赎费（高机动零摩擦）'},
-  {fund_code:'011035',fund_name:'嘉实中证稀土产业ETF联接A',theme:'稀土与战略金属',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.10%，≥30天0%免赎费'},
-  {fund_code:'019087',fund_name:'工银中证稀有金属主题ETF发起式联接A',theme:'有色与稀有金属',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，≥7天0%免赎费（高机动零摩擦）'},
-  {fund_code:'016077',fund_name:'华夏中证农业主题ETF发起式联接A',theme:'农业与猪周期反转',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%；赎回：<7天1.5%，7-29天0.50%，≥30天0%免赎费'},
-  {fund_code:'004069',fund_name:'南方中证全指证券公司ETF联接A',theme:'券商与资本市场ベ塔',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%；赎回：<7天1.5%，7-364天0.50%，1-2年0.25%，≥730天0%'},
-  {fund_code:'012862',fund_name:'汇添富中证电池主题ETF发起式联接A',theme:'新能源电池与储能',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，≥7天0%免赎费（高机动零摩擦）'},
-  {fund_code:'012321',fund_name:'华宝中证医疗ETF联接A',theme:'医疗器械与创新药',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.15%；赎回：<7天1.5%，7-29天0.75%，30-364天0.50%，≥730天0%'},
-  {fund_code:'003017',fund_name:'广发中证军工ETF联接A',theme:'国防军工与商业航天',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%；赎回：<7天1.5%，7-364天0.50%，1-2年0.30%，≥730天0%'},
-  {fund_code:'009067',fund_name:'华夏中证新能源汽车ETF发起式联接A',theme:'智能电车与智驾',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.75%，30-179天0.50%，≥180天0%'},
-  {fund_code:'005063',fund_name:'广发中证全指家用电器ETF联接A',theme:'家电出海与内需复苏',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%；赎回：<7天1.5%，7-29天0.10%，≥30天0%免赎费'},
-  {fund_code:'001631',fund_name:'天弘中证食品饮料ETF联接A',theme:'食品饮料与白酒消费',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.10%；赎回：<7天1.5%，7-29天0.30%，≥30天0.05%'},
-  {fund_code:'017894',fund_name:'汇添富纳斯达克生物科技ETF联接A',theme:'全球生物科技卫星',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.12%（日限100元）；赎回：<7天1.5%，≥7天0%免赎费'},
-  {fund_code:'100055',fund_name:'富国全球科技互联网股票(QDII)A',theme:'全球科技互联网主动卫星',evidence_status:'已归档 3 年净值 + 爱基金费率实测',limitation:'申购1折0.15%（日限1000元）；赎回：<7天1.5%，30-364天0.50%，≥730天0%'}
-];
-
-function computeSignalFromSeries(code,pts){
-  if(!pts||pts.length<20)return {fund_code:code,status:'pending_bootstrap',observations:pts?pts.length:0};
-  const win=pts.slice(-60),navs=win.map(p=>Number(p.display_nav||p.accumulated_nav||p.unit_nav));
-  const rsis=win.filter(p=>p.rsi_13!=null).map(p=>Number(p.rsi_13));
-  const curNav=navs[navs.length-1],peak60=Math.max(...navs),peakIdx=navs.indexOf(peak60);
-  const postPeak=navs.slice(peakIdx),troughAfterPeak=Math.min(...postPeak);
-  const allNavs=pts.map(p=>Number(p.display_nav||p.accumulated_nav||p.unit_nav)),allPeak=Math.max(...allNavs);
-  const maSlice=allNavs.slice(-200),ma200=maSlice.reduce((a,b)=>a+b,0)/maSlice.length;
-  const dd60=(curNav/peak60-1)*100,maxDd60=(troughAfterPeak/peak60-1)*100,totalDd=(curNav/allPeak-1)*100,reb60=(curNav/troughAfterPeak-1)*100;
-  const postRsis=win.slice(peakIdx).filter(p=>p.rsi_13!=null).map(p=>Number(p.rsi_13));
-  const curRsi=rsis.length?rsis[rsis.length-1]:50,minRsi=postRsis.length?Math.min(...postRsis):curRsi;
-  const ddRef=Math.max(Math.abs(maxDd60),Math.abs(totalDd)*0.8)/100,ddScore=Math.min(100,(ddRef/0.35)*100);
-  const exhScore=Math.min(100,Math.max(0,(40-minRsi)/35*100)),rebRatio=reb60/100;
-  const recScore=rebRatio<=0.12?Math.min(100,Math.max(0,(rebRatio/0.10)*100)):Math.max(15,100-(rebRatio-0.12)*500);
-  const oddsScore=Math.round((0.40*ddScore+0.35*exhScore+0.25*recScore)*10)/10;
-  const trough60Global=Math.min(...navs),runup60=(peak60/trough60Global-1)*100;
-  const profitLock=runup60>=18&&Math.abs(dd60)>=3;
-  const isTrough=(Math.abs(maxDd60)>=15||Math.abs(totalDd)>=20)&&minRsi<=30;
-  const isRebound=reb60>=3&&curRsi<=70&&reb60<=18&&!profitLock;
-  const stage=(isTrough&&isRebound)?'stage2_entry_confirmed':isTrough?'stage1_trough_watch':(profitLock||curRsi>=70)?'overbought_alert':'neutral';
-  return {fund_code:code,status:'ready',observations:pts.length,nav_date:pts[pts.length-1].nav_date,nav:curNav,ma_200:Math.round(ma200*10000)/10000,above_ma200:curNav>=ma200,rsi_13:Math.round(curRsi*10)/10,min_rsi_60d:Math.round(minRsi*10)/10,dd_60d_pct:Math.round(dd60*10)/10,total_dd_pct:Math.round(totalDd*10)/10,rebound_from_trough_pct:Math.round(reb60*10)/10,odds_score:oddsScore,trailing_profit_lock:profitLock,stage};
-}
-
-let navFallbackHydrated=false;
-async function ensureCandidateRoutesHydrated(){
-  if(data?.satellite_industries?.candidate_routes?.length)return;
-  if(navFallbackHydrated)return;
-  navFallbackHydrated=true;
-  if(!data.satellite_industries)data.satellite_industries={};
-  const codes=['006932','000216',...fallbackCandidateRoutes.map(r=>r.fund_code)];
-  const sigMap={};
-  await Promise.all(codes.map(async code=>{
-    try{const res=await fetch('/api/nav?code='+code);if(res.ok){const pts=await res.json();sigMap[code]=computeSignalFromSeries(code,pts);}}catch(_){}
-  }));
-  data.satellite_industries.candidate_routes=fallbackCandidateRoutes.map(r=>({...r,signal:sigMap[r.fund_code]||{}}));
-  data.satellite_industries.defensive_signals={bond_006932:sigMap['006932']||{},gold_000216:sigMap['000216']||{}};
-}
-
 async function coreDcaMount(){
-  await ensureCandidateRoutesHydrated();
   if(coreDcaState){coreDcaDraw();return;}
   try{
-    const response=await fetch('/api/core-dca');
-    if(!response.ok)throw Error();
+    const [response,journalResponse]=await Promise.all([fetch('/api/core-dca'),fetch('/api/kernel-6211/actions')]);
+    if(!response.ok||!journalResponse.ok)throw Error();
     coreDcaState=await response.json();
+    kernelJournal=await journalResponse.json();
     coreDcaDraft=coreDcaState.plans.map(p=>({...p}));
     coreDcaDraw();
   }catch(error){
@@ -136,23 +79,20 @@ const satelliteGroups={
 };
 
 function stageBadge(sig){
-  if(!sig||sig.status==='pending_bootstrap')return badge('待回填净值','warn');
-  if(sig.stage==='stage2_entry_confirmed')return badge('🟢 二阶段企稳触发','good');
-  if(sig.stage==='stage1_trough_watch')return badge('🟡 一阶段超卖坑·等企稳','warn');
-  if(sig.stage==='overbought_alert')return badge('🔴 短期过热·注意止盈','bad');
-  return badge('⚪ 常态观察','');
+  if(sig?.status==='blocked_identity')return badge('身份核验隔离','bad');
+  if(sig?.status==='blocked_channel')return badge('渠道待刷新','warn');
+  if(sig?.status==='stale_nav')return badge('净值待更新','warn');
+  if(!sig||sig.status==='pending_bootstrap')return badge('数据不足','warn');
+  if(sig.stage==='stage2_entry_confirmed')return badge(sig.research_only?'🟢 低位修复形态':'🟢 入场信号已满足','good');
+  if(sig.stage==='stage1_trough_watch')return badge('🟡 入场条件未齐','warn');
+  if(sig.stage==='zombie_filtered_watch')return badge('⚪ 波动或趋势不达标','');
+  if(sig.stage==='overbought_alert')return badge('🔴 暂停追涨','bad');
+  return badge('⚪ 未触发低位信号','');
 }
 
 function calcOddsScore(s){
-  if(!s||s.status!=='ready')return -1;
-  if(s.odds_score!=null&&!Number.isNaN(Number(s.odds_score)))return Number(s.odds_score);
-  const ddRef=Math.max(Math.abs(Number(s.dd_60d_pct)||0),Math.abs(Number(s.total_dd_pct)||0)*0.8)/100;
-  const ddScore=Math.min(100,(ddRef/0.35)*100);
-  const minRsi=Number(s.min_rsi_60d??s.rsi_13??50);
-  const exhScore=Math.min(100,Math.max(0,(40-minRsi)/35*100));
-  const reb=(Number(s.rebound_from_trough_pct)||0)/100;
-  const recScore=reb<=0.12?Math.min(100,Math.max(0,(reb/0.10)*100)):Math.max(15,100-(reb-0.12)*500);
-  return Math.round((0.40*ddScore+0.35*exhScore+0.25*recScore)*10)/10;
+  const value=Number(s?.odds_score);
+  return s?.status==='ready' && Number.isFinite(value) ? value : null;
 }
 
 function formatFeeRule(route){
@@ -194,18 +134,18 @@ function collapsiblePanel(id, title, badgesHtml, bodyHtml, subtitle='') {
 // Top Toolbar for section toggles & expansion modes
 function dcaViewToolbar() {
   const isAllOpen = ['alloc','recon','candidates','plans','focus','industries','rules'].every(k => collapseState[k]);
-  const isCompact = !collapseState.plans && !collapseState.focus && !collapseState.industries && !collapseState.rules && !collapseState.candidates_all;
+  const isCompact = collapseState.rules && collapseState.kernel && !collapseState.alloc && !collapseState.recon && !collapseState.candidates && !collapseState.plans && !collapseState.focus && !collapseState.industries;
   return `
     <div class="dca-view-toolbar">
       <div class="dca-view-pills">
         <span class="muted" style="font-weight:600">模块快速导航：</span>
-        <button data-quick-toggle="alloc" class="${collapseState.alloc?'is-open':''}">🎯 机动盘 ${collapseState.alloc?'▾':'▸'}</button>
+        <button data-quick-toggle="alloc" class="${collapseState.alloc?'is-open':''}">🎯 仓位观察 ${collapseState.alloc?'▾':'▸'}</button>
         <button data-quick-toggle="recon" class="${collapseState.recon?'is-open':''}">🧾 对账与流水 ${collapseState.recon?'▾':'▸'}</button>
-        <button data-quick-toggle="candidates" class="${collapseState.candidates?'is-open':''}">🏆 卫星赔率榜 ${collapseState.candidates?'▾':'▸'}</button>
+        <button data-quick-toggle="candidates" class="${collapseState.candidates?'is-open':''}">🏆 卫星评分 ${collapseState.candidates?'▾':'▸'}</button>
         <button data-quick-toggle="plans" class="${collapseState.plans?'is-open':''}">📋 定投登记 ${collapseState.plans?'▾':'▸'}</button>
-        <button data-quick-toggle="focus" class="${collapseState.focus?'is-open':''}">🧭 11大方向 ${collapseState.focus?'▾':'▸'}</button>
+        <button data-quick-toggle="focus" class="${collapseState.focus?'is-open':''}">🧭 研究方向 ${collapseState.focus?'▾':'▸'}</button>
         <button data-quick-toggle="industries" class="${collapseState.industries?'is-open':''}">📡 31行业雷达 ${collapseState.industries?'▾':'▸'}</button>
-        <button data-quick-toggle="rules" class="${collapseState.rules?'is-open':''}">📖 实盘守则 ${collapseState.rules?'▾':'▸'}</button>
+        <button data-quick-toggle="rules" class="${collapseState.rules?'is-open':''}">📖 使用边界 ${collapseState.rules?'▾':'▸'}</button>
       </div>
       <div class="dca-view-actions">
         <button data-expand-all="${isAllOpen ? 'false' : 'true'}" style="font-weight:600">${isAllOpen ? '全部收起' : '全部展开'}</button>
@@ -217,373 +157,80 @@ function dcaViewToolbar() {
 
 // Trade Reconciliation Data Helper
 function getTradeReconData() {
-  const snap = data?.portfolios?.[0];
-  const tr = data?.trade_reconciliation || snap?.trade_reconciliation;
-  if (tr && tr.month) return tr;
-  // Fallback to latest local verification facts
-  return {
-    month: '2026-10',
-    start_date: '2026-10-01',
-    end_date: date(snap?.as_of)||'2026-10-18',
-    source: 'thsfund_trade_list_read_only',
-    active_order_count: 50,
-    pending_order_count: 16,
-    confirmed_order_count: 34,
-    aip_cny: '900.00',
-    buy_cny: '1001.20',
-    sell_cny: '0.00',
-    pending_cny: '310.00',
-    by_fund: [],
-    recent_orders: []
-  };
+  const tr=data?.trade_reconciliation;
+  const month=String(data?.generated_at||'').slice(0,7);
+  return tr?.status==='connected' && tr.month===month ? tr : null;
 }
 
-let managedBudget=2000;
+let managedBudget=0;
 
 function managedAllocationPanel(){
-  const snap=data?.portfolios?.[0],positions=snap?.positions||[],funds=data?.funds||[];
-  const fundMap=new Map(funds.map(f=>[f.code,f]));
-  let coreVal=0,bondVal=0,goldVal=0,satVal=0;
+  const snap=data?.portfolios?.[0],positions=snap?.positions||[];
+  const fundMap=new Map((data?.funds||[]).map(f=>[f.code,f]));
+  let core=0,bond=0,gold=0,satellite=0,unclassified=0;
   for(const pos of positions){
-    const val=Number(pos.market_value)||0,f=fundMap.get(pos.fund_code),bucket=f?.position_bucket||'核心仓';
-    if(pos.fund_code==='006932')bondVal+=val;
-    else if(pos.fund_code==='000216')goldVal+=val;
-    else if(bucket==='核心仓')coreVal+=val;
-    else if(bucket==='卫星仓')satVal+=val;
-    else coreVal+=val;
+    const value=Number(pos.market_value);
+    if(!Number.isFinite(value)||value<0)continue;
+    if(pos.fund_code==='006932')bond+=value;
+    else if(pos.fund_code==='000216')gold+=value;
+    else {
+      const bucket=fundMap.get(pos.fund_code)?.position_bucket;
+      if(bucket==='核心仓')core+=value;
+      else if(bucket==='卫星仓')satellite+=value;
+      else unclassified+=value;
+    }
   }
-  const defVal=bondVal+goldVal,totalVal=coreVal+defVal+satVal;
-  const bondPct=totalVal>0?(bondVal/totalVal*100).toFixed(1):'0.0';
-  const goldPct=totalVal>0?(goldVal/totalVal*100).toFixed(1):'0.0';
-  const satPct=totalVal>0?(satVal/totalVal*100).toFixed(1):'0.0';
-  const b=Math.max(0,Math.min(2000,Number(managedBudget)||0));
-
-  const routes=[...(data?.satellite_industries?.candidate_routes||[])].sort((a,b)=>calcOddsScore(b.signal)-calcOddsScore(a.signal));
-  const stage2Routes=routes.filter(r=>r.signal?.stage==='stage2_entry_confirmed');
-  const stage1Routes=routes.filter(r=>r.signal?.stage==='stage1_trough_watch');
-  const goldSig=data?.satellite_industries?.defensive_signals?.gold_000216||{};
-  const bondSig=data?.satellite_industries?.defensive_signals?.bond_006932||{};
-  const valHighlights=data?.satellite_industries?.valuation_highlights||{};
-  const erpVal=valHighlights.csi300_erp_pct??6.05;
-  const erpLabel=erpVal>=5.80?'高赔率进攻区 (ERP≥5.8%)':erpVal<=5.25?'低赔率防御区 (ERP≤5.25%)':'均衡常态区';
-
-  let satNum=0,goldNum=0,bondNum=0;
-  let satReason='',goldReason='',bondReason='';
-  const postTotal=totalVal+b*2.5;
-  const satCapRoom=Math.max(0,postTotal*0.10-satVal);
-  const goldCapRoom=Math.max(0,postTotal*0.10-goldVal);
-
-  if(stage2Routes.length>0&&satCapRoom>=100){
-    satNum=Math.min(Math.round(b*0.60),Math.round(satCapRoom));
-    const names=stage2Routes.slice(0,2).map(r=>`${r.fund_code}(${r.theme}·赔率${calcOddsScore(r.signal).toFixed(1)}分)`).join('、');
-    satReason=`触发第2阶段右侧企稳信号，按赔率竞价优选 Top-2（${names}）直接从活期宝钱包 T+0 集中出击`;
-  }else if(stage1Routes.length>0){
-    satNum=0;
-    const watchNames=stage1Routes.slice(0,3).map(r=>`${r.fund_code}(赔率${calcOddsScore(r.signal).toFixed(1)}分/反弹+${r.signal.rebound_from_trough_pct}%)`).join('、');
-    satReason=`${watchNames} 等 ${stage1Routes.length} 只已入超卖坑，尚未反弹≥3%；月内机动资金留存钱包随时待命，月末未触发再归集 006932 短债`;
-  }else{
-    satNum=0;
-    satReason='当前无低位回升信号，月内机动资金留存活期宝待命，月末未触发部分归集至 006932 短债蓄水池';
-  }
-
-  const coreBoostTriggered = erpVal >= 6.15;
-  const coreBoostNum = coreBoostTriggered ? Math.min(1000, Math.max(0, b - satNum)) : 0;
-  const coreBoostReason = coreBoostTriggered
-    ? `触发 A股极值大底企稳信号（ERP=${erpVal}% ≥ 6.15%），定投计划保持不动，由机动池直接发车 ¥${coreBoostNum} 抄底 110020 沪深300(60%) + 009051 红利(40%)（美股QDII额度受限走日定投，A股无额度限制适合一次性暴击）`
-    : `常态监控中（A股阈值 ERP≥6.15% + 60日跌≥7.5%企稳，60天冷却期；美股标普500/美成长等QDII日限额严苛，全部由核心日定投稳定吸筹，机动大底暴击专攻无额度限制的A股核心）。11项同花顺定投计划保持锁定 0 手动修改`;
-
-  const remAfterSat=Math.max(0, b - satNum - coreBoostNum);
-  const goldRsi=goldSig.rsi_13??50,goldDd=goldSig.total_dd_pct??0,goldMa200=goldSig.ma_200??3.45,goldAboveMa=goldSig.above_ma200??false;
-  if(goldCapRoom<10){
-    goldNum=0;
-    goldReason='黄金已达 10% 目标上限，本月暂停新增黄金（000216 申购折后0.06%，赎回7-364天0.10%，≥365天0%）';
-  }else if(goldRsi>70){
-    goldNum=0;
-    goldReason=`黄金短期过热（RSI13=${goldRsi} > 70），暂停追高，资金留存机动池/短债蓄水池`;
-  }else if(goldRsi<=30||goldDd<=-15){
-    const targetGold=Math.round(remAfterSat*0.50);
-    goldNum=Math.min(targetGold,Math.round(goldCapRoom));
-    goldReason=`黄金处于深度回调超卖区（回撤 ${goldDd}%，RSI13=${goldRsi}，${goldAboveMa?'位于MA200上方':'暂处MA200('+goldMa200+')下方'}），按 50% 收集补仓${goldNum<targetGold?'（受组合10%上限约束截断）':''}`;
-  }else{
-    const targetGold=Math.round(remAfterSat*0.33);
-    goldNum=Math.min(targetGold,Math.round(goldCapRoom));
-    goldReason=`黄金处于常态区间（RSI13=${goldRsi}，MA200=${goldMa200}），稳步填补 10% 目标缺口（申购折后0.06%）`;
-  }
-
-  bondNum=Math.max(0,b-satNum-coreBoostNum-goldNum);
-  bondReason=`以债养战蓄水池（净值 ${bondSig.nav??'1.2268'}，申购0.03%，满30天0%赎回费）。月末(25~28日)钱包常留 ¥1,200 活期宝缓冲垫（保障下月拥有 ¥3,200 T+0 直购弹药、减少 25% 赎债摩擦），仅将超出 ¥1,200 的结余归集 006932 短债`;
-  const pctOfB=n=>b>0?` (${(n/b*100).toFixed(0)}%)`:'';
-
-  const todayDay = new Date().getDate();
-  const isMonthIntra = todayDay <= 24;
-  const isMonthEnd = todayDay >= 25 && todayDay <= 28;
-
-  const badges = `
-    ${badge('v1.1 终极收敛版', 'good')}
-    ${badge(isMonthIntra ? '当前：月内机动期待命 (1~24日)' : isMonthEnd ? '当前：月末归集窗口 (25~28日)' : '月末调整期', 'good')}
-    ${badge(`活期宝常设缓冲 ¥1,200`)}
-    ${badge(`ERP ${erpVal}%`, erpVal>=5.8?'good':'')}
-    ${badge(`短债 ${bondPct}%`)}
-    ${badge(`黄金 ${goldPct}%`)}
-    ${badge(`卫星 ${satPct}%`)}
+  const total=core+bond+gold+satellite+unclassified;
+  const pct=v=>total>0?(v/total*100).toFixed(1)+'%':'—';
+  const trial=data?.trial_6211||{};
+  const budget=Math.max(0,Math.min(Number(trial.discretionary_max_cny)||2000,Number(managedBudget)||0));
+  const body=`
+    <p class="muted">下列比例仅按最新已确认基金市值计算，不计钱包与待确认订单；与内核含现金的账户比例口径不同。目标规则统一见页首。</p>
+    <div class="metrics" style="margin:12px 0">
+      ${metric('核心仓',pct(core),'已确认基金市值')}
+      ${metric('债券',pct(bond),'006932')}
+      ${metric('黄金',pct(gold),'000216')}
+      ${metric('卫星仓',pct(satellite),'已确认基金市值')}
+    </div>
+    ${unclassified>0?`<p class="muted">另有 ¥${money(unclassified)} 持仓未纳入上述四类，请先核对基金分类。</p>`:''}
+    <p class="muted">持仓快照：${time(snap?.as_of)}。比例随价格和渠道定投变化；钱包中预留给核心扣款的资金不计入仓位。</p>
+    <label for="managed-budget-input">本月明确可用的机动预算（0–${esc(trial.discretionary_max_cny??2000)} 元）：</label>
+    <input id="managed-budget-input" type="number" min="0" max="${esc(trial.discretionary_max_cny??2000)}" step="100" value="${budget}" style="width:120px;min-width:0">
+    <p class="muted">当前输入 ¥${money(budget)} 仅用于记录讨论口径，不会生成订单，也不会根据目标缺口自动动用钱包。默认 0 元；实际申购还需单独核对可用余额、产品规则、风险与逐笔批准。</p>
   `;
-
-  const body = `
-    <div class="two-track-grid">
-      <div class="two-track-card ${isMonthIntra ? 'active-track' : ''}">
-        <h3>
-          <span>① 月内机动期待命（每月 1~24 日）</span>
-          ${isMonthIntra ? badge('进行中','good') : ''}
-        </h3>
-        <p><strong>¥2,000 新钱 + ¥1,200 常设缓冲垫 = ¥3,200 T+0 弹药</strong>留存同花顺活期宝（~1.6% 收益）。卫星二阶段企稳或 A股核心大底出现时，直接从钱包 <strong>T+0 零摩擦直购</strong>（无需频繁赎回短债等待 T+2）。</p>
-      </div>
-      <div class="two-track-card ${isMonthEnd ? 'active-track' : ''}">
-        <h3>
-          <span>② 月末缓冲归集（每月 25~28 日）</span>
-          ${isMonthEnd ? badge('窗口开启','good') : ''}
-        </h3>
-        <p>当月定投已扣完！看一眼钱包结余，<strong>全月仅操作这 1 次</strong>：买入黄金 000216（约 ¥400~660），<strong>钱包常留 ¥1,200 活期宝缓冲垫</strong>，仅将超出 ¥1,200 的余额归集短债 006932（自然躺满 30 天 0% 赎回费）。</p>
-      </div>
-      <div class="two-track-card">
-        <h3>
-          <span>③ 方案C A股大底暴击 + 二合一止盈</span>
-          ${badge('0次手动改计划','good')}
-        </h3>
-        <p><strong>QDII 日限额严苛故美股走日常日定投，A股核心由机动池在 ERP≥6.15% 时发车 ¥1,000 大底暴击</strong>。卫星止盈优先满免赎期（60日涨≥18%&RSI≥72 零费率锁盈50%），未满期仅在暴涨≥25%&RSI≥78破例止盈。</p>
-      </div>
-    </div>
-
-    <div class="metrics" style="margin:10px 0 16px">
-      ${metric('大势 ERP 总闸门',erpVal+'%',`${erpLabel} · 沪深300 PE ${valHighlights['000300_pe_ttm']??'12.99'} / 10Y国债 ${valHighlights.cn_10y_yield??'1.65'}%`)}
-      ${metric('短债蓄水池 + 钱包缓冲',bondPct+'%','目标 20~30% · 006932 短债 + ¥1,200 活期宝常设缓冲')}
-      ${metric('黄金对冲仓',goldPct+'%',`目标 10% · 000216 (回撤 ${goldDd}% / RSI ${goldRsi} / MA200 ${goldMa200})`)}
-      ${metric('卫星机会仓',satPct+'%',`目标 0～10% · 当前 ${stage1Routes.length} 只入坑竞价待企稳`)}
-    </div>
-
-    <div style="margin:14px 0 6px;padding:14px;border:1px solid var(--border);border-radius:8px;background:#fafbfc">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <label for="managed-budget-input" style="font-weight:600">本月交给 Agent 的机动预算 B：</label>
-          <div style="display:flex;align-items:center;gap:6px">
-            <span>¥</span>
-            <input id="managed-budget-input" type="number" min="0" max="2000" step="100" value="${b}" style="width:110px;font-size:15px;font-weight:600;padding:4px 8px">
-            <span class="muted">（新充 2,000 + 常设缓冲 1,200 = 3,200 元 T+0 可调度池）</span>
-          </div>
-        </div>
-        <span class="pill">v1.1 瀑布流四级执行协议 · 零手动改定投</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>瀑布流优先级</th><th>建议标的</th><th>当前市值</th><th>动态目标带宽</th><th>本月建议申购</th><th>Agent 确定性决策依据（基于本地校验库）</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>第1优先级 · 卫星机会</strong></td>
-              <td>${stage2Routes.length?esc(stage2Routes.map(r=>r.fund_code+' '+r.fund_name).join(' / ')):'18只行业卫星池（赔率榜首: '+(routes[0]?.fund_code||'007817')+'/'+(routes[1]?.fund_code||'007300')+'）'}</td>
-              <td class="num">¥ ${money(satVal)}</td>
-              <td>0 ~ 10.0%</td>
-              <td class="num"><strong style="color:${satNum>0?'var(--green)':'inherit'}">¥ ${satNum.toFixed(2)}${pctOfB(satNum)}</strong></td>
-              <td>${esc(satReason)}</td>
-            </tr>
-            <tr>
-              <td><strong>第1.5优先级 · A股核心大底暴击</strong></td>
-              <td>110020 易方达沪深300(60%) + 009051 华宝红利(40%)</td>
-              <td class="num">¥ ${money(coreVal)}</td>
-              <td>60.0% 底座增强</td>
-              <td class="num"><strong style="color:${coreBoostNum>0?'var(--green)':'inherit'}">¥ ${coreBoostNum.toFixed(2)}${pctOfB(coreBoostNum)}</strong></td>
-              <td>${esc(coreBoostReason)}</td>
-            </tr>
-            <tr>
-              <td><strong>第2优先级 · 黄金对冲</strong></td>
-              <td>000216 · 华安黄金ETF联接A</td>
-              <td class="num">¥ ${money(goldVal)}</td>
-              <td>10.0% (MA200+RSI状态机)</td>
-              <td class="num"><strong style="color:${goldNum>0?'var(--green)':'inherit'}">¥ ${goldNum.toFixed(2)}${pctOfB(goldNum)}</strong></td>
-              <td>${esc(goldReason)}</td>
-            </tr>
-            <tr>
-              <td><strong>第3优先级 · 短债蓄水池（留¥1,200缓冲）</strong></td>
-              <td>006932 · 平安0-3年政金债A</td>
-              <td class="num">¥ ${money(bondVal)}</td>
-              <td>20.0% ~ 30.0%</td>
-              <td class="num"><strong style="color:${bondNum>0?'var(--green)':'inherit'}">¥ ${bondNum.toFixed(2)}${pctOfB(bondNum)}</strong></td>
-              <td>${esc(bondReason)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:10px">每笔真实申购须经用户一次性确认后受控提交，系统绝不自动下单。极值估值提示：沪深300 ERP <strong>${erpVal}%</strong>（PE=${valHighlights['000300_pe_ttm']??'12.99'}，PB分位 <strong>${valHighlights['000300_pb_pct']??'20.67'}%</strong>）；证券指数PE分位 <strong>${valHighlights['399975_pe_pct']??'2.35'}%</strong>；创业板指PE分位 <strong>${valHighlights['399006_pe_pct']??'12.26'}%</strong>。</p>
-    </div>
-  `;
-
-  return collapsiblePanel(
-    'alloc',
-    '🎯 Agent 40% 机动盘 · 极简双轨控制面板（v1.1 终极收敛版）',
-    badges,
-    body,
-    '常设 ¥1,200 活期宝缓冲垫 + 方案C机动盘核心大底暴击 + 二合一止盈 · 0次手动改定投'
-  );
+  return collapsiblePanel('alloc','🎯 6211 仓位观察与预算口径',badge('研究观察','warn'),body,'先核实真实可用预算，再讨论防御与卫星动作');
 }
 
 // Module 2: Trade Reconciliation & Progress Panel
 function tradeReconciliationPanel(){
-  const tr = getTradeReconData();
-  const snap = data?.portfolios?.[0];
-  const walletCash = Number(snap?.cash || tr.wallet_cash_cny || 0);
-
-  // Compute remaining scheduled deductions for the current month
-  let remainingAipReserve = 1300.0;
-  const plans = coreDcaDraft || [];
-  if (plans.length > 0) {
-    const today = new Date();
-    const curYear = today.getFullYear(), curMonth = today.getMonth();
-    const lastDay = new Date(curYear, curMonth + 1, 0).getDate();
-    let remCountDays = 0, remThursdays = 0;
-    for (let d = today.getDate() + 1; d <= lastDay; d++) {
-      const dt = new Date(curYear, curMonth, d);
-      const dayOfWeek = dt.getDay();
-      if (dayOfWeek >= 1 && dayOfWeek <= 5) remCountDays++;
-      if (dayOfWeek === 4) remThursdays++;
-    }
-    let calculatedRem = 0;
-    for (const p of plans) {
-      const amt = Number(p.amount_cny) || 0;
-      if (p.cadence === 'daily') calculatedRem += amt * remCountDays;
-      else if (p.cadence === 'weekly' && p.day === 4) calculatedRem += amt * remThursdays;
-      else if (p.cadence === 'weekly') calculatedRem += amt * 2;
-    }
-    if (calculatedRem > 0) remainingAipReserve = Math.round(calculatedRem);
-  }
-
-  const executedAip = Number(tr.aip_cny || 900);
-  const executedBuy = Number(tr.buy_cny || 1001.2);
-  const totalExecuted = executedAip + executedBuy;
-  const pendingCny = Number(tr.pending_cny || 310);
-  const flexAvailable = Math.max(0, 2000);
-
-  const badges = `
-    ${badge(`本月有效订单 ${tr.active_order_count} 笔`, 'good')}
-    ${badge(`已确认 ${tr.confirmed_order_count} 笔`)}
-    ${badge(`待确认 ${tr.pending_order_count} 笔 (¥${pendingCny.toFixed(2)})`, pendingCny > 0 ? 'warn' : '')}
-    ${badge(`已执行 ¥${money(totalExecuted)}`)}
+  const tr=getTradeReconData(),snap=data?.portfolios?.[0];
+  if(!tr)return collapsiblePanel('recon','🧾 本月定投与交易对账',badge('未取得本月归档','warn'),
+    '<p>本月渠道交易记录尚未完成只读采集与归档。页面无法判断已扣金额、待确认金额或剩余可用预算；请先完成每日持仓与交易采集。</p>',
+    '没有本月事实时不沿用上月数字');
+  const orders=tr.recent_orders||[],byFund=tr.by_fund||[];
+  const body=`
+    <p class="muted">来自 ${esc(tr.source||'本地交易归档')}；交易归档月 ${esc(tr.month)}，持仓快照 ${time(tr.snapshot_as_of||snap?.as_of)}。已受理金额包含待确认订单，不等于已确认份额，也不能直接推算钱包可动用余额。</p>
+    <div class="metrics" style="margin:12px 0">
+      ${metric('定投受理',`¥ ${money(tr.aip_cny)}`,`${Number(tr.active_order_count)||0} 笔有效订单中定投部分`)}
+      ${metric('其他申购受理',`¥ ${money(tr.buy_cny)}`,'包括非定投申购')}
+      ${metric('待确认',`¥ ${money(tr.pending_cny)}`,`${Number(tr.pending_order_count)||0} 笔在途`)}
+      ${metric('已确认订单',String(Number(tr.confirmed_order_count)||0),'订单数，不代表已确认金额')}
+    </div>
+    ${byFund.length?table(['基金','定投受理','其他申购受理','待确认','订单数','最近受理日'],byFund.map(f=>`<tr><td>${esc(f.fund_code)} ${esc(f.fund_name||'')}</td><td class="num">¥ ${money(f.aip_cny)}</td><td class="num">¥ ${money(f.buy_cny)}</td><td class="num">¥ ${money(f.pending_cny)}</td><td class="num">${esc(f.order_count)}</td><td>${date(f.latest_accept_date)}</td></tr>`)):'<p class="muted">尚无逐基金交易明细。</p>'}
+    ${orders.length?`<details><summary>查看最近 ${orders.length} 笔脱敏订单</summary>${table(['受理日','基金','类型','申请金额','状态'],orders.slice(0,40).map(o=>`<tr><td>${date(o.accept_date)}</td><td>${esc(o.fund_code)} ${esc(o.fund_name||'')}</td><td>${esc(o.trade_type_label||o.sub_type_label||'—')}</td><td class="num">¥ ${money(o.amount_cny)}</td><td>${esc(o.status==='pending_confirmation'?'待确认':o.status||'未提供')}</td></tr>`))}</details>`:''}
   `;
-
-  const orders = tr.recent_orders || [];
-  const byFund = tr.by_fund || [];
-
-  const fundRows = byFund.length > 0 ? byFund.map(f => {
-    const plan = plans.find(p => p.fund_code === f.fund_code);
-    const planDesc = plan ? (plan.cadence === 'daily' ? `每日 ¥${plan.amount_cny}` : plan.cadence === 'weekly' ? `周${['一','二','三','四','五'][plan.day-1]||plan.day} ¥${plan.amount_cny}` : `每月${plan.day}日 ¥${plan.amount_cny}`) : '手动/未登记计划';
-    const statusBadge = f.pending_cny > 0 ? badge('⏳ 确认中', 'warn') : badge('✅ 已确认', 'good');
-    return `
-      <tr>
-        <td><strong>${esc(f.fund_code)}</strong><br>${esc(f.fund_name||'')}</td>
-        <td>${esc(planDesc)}</td>
-        <td class="num">¥ ${money(f.aip_cny)}</td>
-        <td class="num">¥ ${money(f.buy_cny)}</td>
-        <td class="num">${Number(f.pending_cny)>0?`<span style="color:var(--amber)">¥ ${money(f.pending_cny)}</span>`:'—'}</td>
-        <td class="num">${f.order_count} 笔</td>
-        <td>${date(f.latest_accept_date)}</td>
-        <td>${statusBadge}</td>
-      </tr>
-    `;
-  }).join('') : `<tr><td colspan="8" class="muted" style="text-align:center">正在从爱基金读取逐基金对账数据…</td></tr>`;
-
-  const orderLogRows = orders.slice(0, 40).map(o => {
-    const isPending = o.status === 'pending_confirmation';
-    return `
-      <tr>
-        <td>${esc(o.accept_date)}</td>
-        <td><strong>${esc(o.fund_code)}</strong> ${esc(o.fund_name||'')}</td>
-        <td>${badge(o.trade_type_label||o.sub_type_label||'申购', o.trade_type==='aip'?'good':'')}</td>
-        <td class="num"><strong>¥ ${money(o.amount_cny)}</strong></td>
-        <td class="num">${o.shares ? money(o.shares) : '—'}</td>
-        <td>${date(o.confirm_date)}</td>
-        <td>${badge(isPending ? '待确认' : '已确认', isPending ? 'warn' : 'good')}</td>
-      </tr>
-    `;
-  }).join('');
-
-  const body = `
-    <div class="recon-mini-grid">
-      <div class="recon-mini-card">
-        <small>本月渠道已执行总额</small>
-        <strong>¥ ${money(totalExecuted)}</strong>
-        <span>定投扣款 ¥${money(executedAip)} + 申购 ¥${money(executedBuy)} · 共 ${tr.active_order_count} 笔</span>
-      </div>
-      <div class="recon-mini-card">
-        <small>订单确认与在途核对</small>
-        <strong>${tr.confirmed_order_count} 确认 · ${tr.pending_order_count} 在途</strong>
-        <span>在途待确认合计 <strong>¥ ${money(pendingCny)}</strong>（主要为 T+2 的 QDII 日定投）</span>
-      </div>
-      <div class="recon-mini-card">
-        <small>本月剩余定投待扣预留</small>
-        <strong>¥ ${money(remainingAipReserve)}</strong>
-        <span>按本月剩余约 10 个交易日（日定投¥80 + 周四定投¥250）自动测算</span>
-      </div>
-      <div class="recon-mini-card">
-        <small>活期宝钱包 & 机动净额度</small>
-        <strong>¥ ${money(walletCash)}</strong>
-        <span>当前钱包余额 ¥${money(walletCash)} · 本月机动上限 <strong>¥ ${money(flexAvailable)}</strong> 未消耗</span>
-      </div>
-    </div>
-
-    <div style="margin:14px 0 10px">
-      <h3 style="font-size:14px;margin-bottom:8px">定投计划 vs 渠道实际扣款汇总对账（本月 ${byFund.length} 只标的）</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>基金</th><th>登记定投规则</th><th>本月定投扣款</th><th>主动/周度申购</th><th>在途待确认</th><th>执行笔数</th><th>最近扣款日</th><th>渠道核验状态</th></tr>
-          </thead>
-          <tbody>
-            ${fundRows}
-          </tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:8px">数据源自爱基金 CLI 只读受控接口 <code>aijijin trade list</code>，严格执行无隐私落盘策略（不保存账号、银行卡号与客户ID）。</p>
-    </div>
-
-    <div style="margin-top:14px">
-      <button class="sub-drawer-btn" data-toggle-order-log="true">
-        <span>${collapseState.order_log ? '▼ 收起订单流水' : '▶ 展开查看本月最近 40 笔逐笔渠道订单流水（已脱敏）'}</span>
-        <span class="muted">(${orders.length} 笔明细)</span>
-      </button>
-
-      ${collapseState.order_log ? `
-        <div style="margin-top:12px">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>扣款日期</th><th>标的基金</th><th>交易类型</th><th>申请金额</th><th>确认份额</th><th>预计确认日</th><th>状态</th></tr>
-              </thead>
-              <tbody>
-                ${orderLogRows}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : ''}
-    </div>
-  `;
-
-  return collapsiblePanel(
-    'recon',
-    '🧾 本月交易记录与定投进度自动核对',
-    badges,
-    body,
-    `爱基金只读通道 · 已对账 2026年10月 共 ${tr.active_order_count} 笔订单 · 真实脱敏流水`
-  );
+  return collapsiblePanel('recon','🧾 本月定投与交易对账',badge(`归档月 ${tr.month}`,'good'),body,'只读渠道交易归档；不把计划金额当作实际扣款');
 }
 
 // Module 3: Satellite Odds Ranking Panel
 function satelliteCandidatePanel(){
-  const allRoutes=[...(data?.satellite_industries?.candidate_routes||[])].sort((a,b)=>calcOddsScore(b.signal)-calcOddsScore(a.signal));
+  if(data?.satellite_industries?.observation_only&&!data?.satellite_industries?.research_scoring_enabled)return satellitePoolPanel();
+  const allRoutes=[...(data?.satellite_industries?.candidate_routes||[])].sort((a,b)=>(calcOddsScore(b.signal)??-1)-(calcOddsScore(a.signal)??-1)||a.fund_code.localeCompare(b.fund_code));
   const showAll = collapseState.candidates_all;
   const routes = showAll ? allRoutes : allRoutes.slice(0, 5);
 
   const top1 = allRoutes[0]?.signal;
-  const topScore = top1 ? calcOddsScore(top1).toFixed(1) : '—';
+  const topScore = calcOddsScore(top1)?.toFixed(2) ?? '—';
   const stage2Count = allRoutes.filter(r => r.signal?.stage === 'stage2_entry_confirmed').length;
   const stage1Count = allRoutes.filter(r => r.signal?.stage === 'stage1_trough_watch').length;
 
@@ -596,34 +243,70 @@ function satelliteCandidatePanel(){
 
   const body = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-      <span class="muted">按<strong>赔率出清得分</strong>（跌幅赔率40% + RSI筹码出清35% + 谷底右侧反弹25%）实时竞价排名，多标的触发时集中火力打 Top-2。</span>
+      <span class="muted">统一全球19条研究排序：回撤25% + RSI衰竭20% + 右侧修复15% + 200日弹性25% + 200日强弱15%。至少201条净值才评分；分数不是上涨概率。渠道和日额度另行核验，评分不直接生成买入清单。</span>
       <button class="sub-drawer-btn" data-toggle-candidates-all="true" style="margin-top:0">
         ${showAll ? `▲ 仅看 Top-5 领跑标的` : `▼ 展开全部 ${allRoutes.length} 只候选路线`}
       </button>
     </div>
 
     ${allRoutes.length ? `${table(
-      ['基金','赛道主题','两阶段信号状态','赔率与出清得分','最新净值 / RSI13 / 60日回撤 / 谷底反弹','爱基金渠道申赎规则（CLI 实测）'],
+      ['基金','赛道主题','研究形态','研究评分','最新净值 / RSI13 / 60日回撤 / 谷底反弹 / 200日弹性','当前操作资格','历史渠道规则快照'],
       routes.map((route,idx)=>{
         const s=route.signal||{},sc=calcOddsScore(s);
-        const scoreText=s.status==='ready'?`<strong style="color:${sc>=65?'var(--green)':sc>=50?'var(--amber)':'inherit'}">${sc.toFixed(1)} 分</strong><br><span class="muted">竞价顺位 #${idx+1}</span>`:'—';
-        const metricText=s.status==='ready'?`净值 ${Number(s.nav).toFixed(4)} (${esc(s.nav_date)})<br><strong>RSI13: ${Number(s.rsi_13).toFixed(1)}</strong> (谷底 ${Number(s.min_rsi_60d).toFixed(1)}) · 60日回撤: ${Number(s.dd_60d_pct).toFixed(1)}% · <strong>距低点反弹: +${Number(s.rebound_from_trough_pct).toFixed(1)}%</strong>`:'首轮 3 年净值回填待运行';
-        return `<tr><td><strong>${esc(route.fund_code)}</strong><br>${esc(route.fund_name)}</td><td>${esc(route.theme)}</td><td>${stageBadge(s)}</td><td class="num">${scoreText}</td><td>${metricText}</td><td>${formatFeeRule(route)}</td></tr>`;
+        const scoreText=sc!=null?`<span class="satellite-score">${sc.toFixed(2)} <small>/ 100 分</small></span><br><span class="muted">观察排序 #${idx+1}</span>`:`<span class="muted">未评分 · ${Number(s.observations)||0} 条净值</span>`;
+        const volText=s.vol_200d_pct!=null?` · 200日波动 ${Number(s.vol_200d_pct).toFixed(1)}% (${s.anti_zombie_pass?'弹性合格':'防僵尸过滤'})`:'';
+        const metricText=s.status==='ready'?`净值 ${Number(s.nav).toFixed(4)} (${esc(s.nav_date)})<br><strong>RSI13: ${Number(s.rsi_13).toFixed(1)}</strong> (谷底 ${Number(s.min_rsi_60d).toFixed(1)}) · 60日回撤: ${Number(s.dd_60d_pct).toFixed(1)}% · <strong>距低点反弹: +${Number(s.rebound_from_trough_pct).toFixed(1)}%</strong>${volText}`:'本地净值不足，暂不打分';
+        const c=route.channel_verification||{};
+        const channelText=!c.current?'渠道待刷新':!c.daily_capacity_verified_current?'日额度待确认':'渠道快照已核验 · 操作准入待审';
+        return `<tr><td><strong>${esc(route.fund_code)}</strong><br>${esc(route.fund_name)}</td><td>${esc(route.theme)}</td><td>${stageBadge(s)}</td><td class="num">${scoreText}</td><td>${metricText}</td><td>${badge(channelText,'warn')}</td><td>${formatFeeRule(route)}</td></tr>`;
       })
     )}` : empty('尚无场外基金研究路线。')}
 
     <p class="muted" style="margin-top:10px">
-      <strong>v0.4 三重进化纪律 + 真实渠道费率门禁：</strong>① <strong>两阶段击球</strong>（入坑：回撤 ≥ 15% 或总回撤 ≥ 20% 且谷底 RSI13 ≤ 30；企稳：峰后谷底反弹 ≥ 3%）；② <strong>赔率与筹码出清竞价打分（0–100分）</strong>，多标的触发时集中买 Top-2；③ <strong>真实阶梯赎回费感知止盈</strong>（优先在满免赎期后于 60日涨幅≥18% & RSI13≥72 锁盈）。
+      <strong>观察口径：</strong>低位后回升与五维研究分数用于候选排序；v2.1 收敛试运行包含防僵尸门禁、同赛道单月去重、单只 7.5% 上限、二档止盈与三合一清仓复核。费率快照核验于 ${date(data?.satellite_industries?.fee_rules_observed_at)}，手动申赎前仍需核对持仓批次、实时渠道规则与可用资金。
     </p>
+    ${data?.satellite_industries?.research_scoring_enabled?`<details><summary>查看行业分组与对照标的</summary>${satellitePoolPanel('candidate_catalog')}</details>`:''}
   `;
 
   return collapsiblePanel(
     'candidates',
-    '🏆 卫星仓 · 18只候选基金多维赔率竞价排行榜',
+    `🏆 卫星仓 · ${allRoutes.length} 只候选基金研究评分`,
     badges,
     body,
-    showAll ? `当前显示全部 ${allRoutes.length} 只路线` : `当前显示 Top-5 领跑标的 · 可展开查看全部 ${allRoutes.length} 只`
+    showAll ? `当前显示全部 ${allRoutes.length} 只路线` : `当前显示评分前 5 只 · 可展开查看全部 ${allRoutes.length} 只`
   );
+}
+
+function satellitePoolPanel(panelId='candidates'){
+  const pool=data?.satellite_industries||{},routes=pool.candidate_routes||[],groups=pool.focus_themes||[];
+  const allRefs=pool.reference_routes||[],forwardRefs=allRefs.filter(r=>r.observation_kind==='forward_only');
+  const roles={representative:'观察路线',alternative_share:'同基金另一份额',alternative_index:'并列指数路线'};
+  const clusters={technology_hardware:'科技硬件',technology_software:'软件',new_energy:'新能源',strategic_metals:'战略金属',industrial_security:'军工',agriculture:'农业',capital_markets:'资本市场',consumption:'消费',healthcare:'医疗大类'};
+  const categories=pool.sector_categories?.length?pool.sector_categories:Object.entries(clusters).map(([id,name])=>({id,name}));
+  const rows=[];
+  for(const category of categories){
+    const children=[...groups.filter(g=>routes.some(r=>r.group_id===g.id&&r.risk_cluster===category.id)),
+      ...forwardRefs.filter(r=>r.sector_category_id===category.id).map(r=>({name:r.subdirection,forward:r}))];
+    children.forEach((group,index)=>{
+      const members=routes.filter(r=>r.group_id===group.id);
+      const major=index===0?`<td rowspan="${children.length}"><strong>${esc(category.name)}</strong>${category.note?`<br><small>${esc(category.note)}</small>`:''}</td>`:'';
+      if(group.forward){
+        const r=group.forward;
+        rows.push(`<tr>${major}<td><strong>${esc(group.name)}</strong><br>${badge('前瞻观察','warn')}</td><td><strong>${esc(r.fund_code)}</strong> ${esc(r.fund_name)}</td><td>不进入轮动候选</td><td>${esc(r.reason)}</td><td>费用待补证；历史短，暂不评分</td></tr>`);
+        return;
+      }
+      const funds=members.map(r=>`<p><strong>${esc(r.fund_code)}</strong> ${esc(r.fund_name)}<br><small>${esc(roles[r.route_role]||'观察路线')} · ${esc(r.vehicle_kind||'ETF联接')} · ${esc(r.region||'地域待核验')}</small>${r.rotation_route_status==='c_identity_review_pending'?`<br>${badge('暂留A · C类身份/基准待补证','warn')}`:r.rotation_route_status==='c_fee_review_pending'?`<br>${badge('暂留A · C类费用待补证','warn')}`:''}<br><small>基准：${esc(r.tracking_benchmark||'待核验')}</small></p>`).join('');
+      const channel=members.map(r=>{const c=r.channel_verification||{};return `<p>${esc(r.fund_code)} ${badge(c.current&&['open','limited'].includes(c.status)?(c.status==='limited'?'当前限购可申购':'当前可申购'):'渠道待刷新',c.current?'good':'warn')}<br>起购 ¥${money(c.minimum_purchase_cny)}${r.minimum_daily_capacity_cny?`<br>快照剩余日容量 ¥${money(c.observed_remaining_daily_capacity_cny)}（${c.current?'≥1000已核验':'核验已过期'}）`:`<br>${badge('区域备选 · 日额度≥1000待确认','warn')}`}<br>${time(c.observed_at)}</p>`;}).join('');
+      const fees=members.map(r=>`<p><strong>${esc(r.fund_code)}</strong><br>${formatFeeRule(r)}</p>`).join('');
+      rows.push(`<tr>${major}<td><strong>${esc(group.name)}</strong></td><td>${funds}</td><td>${channel}</td><td>${esc(group.proxy_scope)}</td><td>${fees}</td></tr>`);
+    });
+  }
+  const refs=allRefs.filter(r=>r.observation_kind!=='forward_only');
+  const body=`<p class="notice">统一全球19条路线；行业分组用于组织观察，不拆成不同回测池。${pool.research_scoring_enabled?'研究评分已恢复，分数与当日操作资格分开显示。':'当前为研究观察目录。'}未知或技术上限不视为不限购。ETF联接与主动QDII分别标注，全球名称不等于纯海外持仓。同一基金仅保留一种份额。</p>
+    ${table(['行业大类','观察方向','唯一份额路线','同花顺核验','代表范围与边界','渠道费用快照'],rows)}
+    <p class="muted">观察池发布于 ${time(pool.channel_verified_at)}；各路线核验时间见表内，跨日需刷新。未单独披露的基金日限额保持未知。</p>
+    <details><summary>查看 ${refs.length} 只分类对照标的</summary>${table(['所属类别','观察方向','基金','保留原因'],refs.map(r=>`<tr><td>${esc(r.sector_category_name||'对照')}</td><td>${esc(r.subdirection||'对照')}</td><td>${esc(r.fund_code)} ${esc(r.fund_name)}</td><td>${esc(r.reason)}</td></tr>`))}</details>`;
+  return collapsiblePanel(panelId,'卫星行业观察池',`${badge(`${categories.length} 个大类`)} ${badge(`${groups.length} 个观察方向`)} ${badge(`${routes.filter(r=>r.daily_capacity_threshold_verified).length} 只曾核验容量`)} ${badge(`${routes.filter(r=>r.observation_tier==='regional_capacity_pending').length} 只待额度`,'warn')} ${badge(`${forwardRefs.length} 只前瞻观察`,'warn')}`,body,'按行业大类与子方向分组 · 同一基金只选一个份额');
 }
 
 // Module 4: Core DCA Plan Registry Panel
@@ -676,7 +359,7 @@ function coreDcaPlanPanel(){
       <button data-dca-save class="dca-primary" ${disabled}>保存本地登记</button>
       <button data-dca-lock="${coreDcaState?.locked?'false':'true'}">${coreDcaState?.locked?'🔓 解锁编辑':'🔒 锁定计划'}</button>
     </div>
-    <p class="muted">持仓市值取自 ${time(snap?.as_of)} 的渠道快照。注意：建信富时100 已升级为 539003 A类低费率份额。</p>
+    <p class="muted">持仓市值取自 ${time(snap?.as_of)} 的渠道快照；计划是人工登记，不会更改同花顺。新增或改动基金前请核对实际渠道计划。</p>
   `;
 
   return collapsiblePanel(
@@ -694,14 +377,14 @@ function satelliteFocusPanel(){
   const industryNames=new Map((data?.satellite_industries?.items||[]).map(item=>[item.code,item.name]));
 
   const badges = `
-    ${badge(`11 大作战方向`)}
-    ${badge(`共享 0~10% 卫星仓上限`)}
+    ${badge(`${focus.length} 个观察方向`)}
+    ${badge(`共享 0~15% 卫星仓上限`)}
   `;
 
   const body = `
-    <p class="muted">由全市场 31 个申万一级行业浓缩映射出的高弹性可交易作战方向。所有方向合计共享 0–10% 卫星仓上限，未触发时额度停泊于同花顺活期宝钱包（月内机动）与 006932 短债蓄水池（月末归集、满30天0赎回费）。</p>
+    <p class="muted">观察方向是主题标签，不等于可交易基金池；多个主题可能高度重叠。卫星总仓位研究上限为 15%，未触发或规则未批准时释放至短债蓄水池，不预设转入哪只基金。</p>
     ${focus.length ? `${table(
-      ['作战方向','对应申万一级行业','本地场外基金路线','策略与风控边界'],
+      ['观察方向','对应申万一级行业','本地场外基金研究代理','代理边界'],
       focus.map(theme=>`<tr>
         <td><strong>${esc(theme.name)}</strong></td>
         <td>${theme.industry_codes.map(code=>esc(industryNames.get(code)||code)).join('、')}</td>
@@ -713,10 +396,10 @@ function satelliteFocusPanel(){
 
   return collapsiblePanel(
     'focus',
-    '🧭 卫星仓 · 11 大高弹性作战方向映射表',
+    `🧭 卫星仓 · ${focus.length} 个观察方向`,
     badges,
     body,
-    '浓缩自 31 个申万一级行业 · 预置 18 条场外基金产品路线'
+    '主题研究与产品路线分开核验'
   );
 }
 
@@ -727,11 +410,11 @@ function satelliteIndustryPanel(){
 
   const badges = `
     ${badge(`申万一级 31 行业`)}
-    ${badge(`低拥挤度优先`, 'good')}
+    ${badge('背景数据，不是交易信号')}
   `;
 
   const body = `
-    <p class="muted">${esc(watch?.source||'股叉叉 / 本地校验仓')}。全量覆盖申万一级 31 个行业，低拥挤度（&lt;45%）与低估值分位作为卫星仓底部出击的安全垫过滤器，高拥挤度（&gt;85%）结合各基金真实持有天数档位作为止盈收割预警。</p>
+    <p class="muted">${esc(watch?.source||'本地校验仓')}。行业拥挤度用于研究背景，不能单独触发申购或赎回。每行显示自身观察日期；旧数据仅供历史参考。</p>
     ${sorted.length ? `${table(
       ['申万行业','所属领域','综合拥挤度','20周动量分位','换手分位','观察日','映射基金路线'],
       sorted.map(item=>{
@@ -759,90 +442,107 @@ function satelliteIndustryPanel(){
     '📡 卫星仓 · 申万一级 31 行业全景拥挤度雷达',
     badges,
     body,
-    '按低拥挤度排序 · 底部安全垫与过热止盈监控'
+    '按低拥挤度排序 · 请核对观察日期'
   );
 }
 
 // Module 7: Rules & Verification Memo
 function rulesPanel(){
-  const badges = `
-    ${badge('v1.1 终极收敛', 'good')}
-    ${badge('常设 ¥1,200 缓冲')}
-    ${badge('方案C大底暴击')}
-    ${badge('方案4&5止盈')}
-  `;
+  const trial=data?.trial_6211||{};
+  const r=trial.rules||{},c=trial.capital||{},a=r.target_total_pct||{},g=r.gold_regime||{},s=r.satellite_entry||{},z=s.anti_zombie_gate||{},p=r.satellite_profit_and_exit_lifecycle||{},x=p.three_in_one_exit||{},h=g.overheat_harvest||{},b=r.core_deep_value_review||{};
+  const v=value=>value==null?'未记载':esc(value);
+  const band=value=>Array.isArray(value)?value.map(v).join('–'):'未记载';
+  const allocationLabels={sp500:'标普500',csi300:'沪深300',us_growth:'美股成长/纳指',sp100:'标普100',ftse100:'富时100',dividend:'红利'};
+  const allocation=Object.entries(r.core_pct||{}).map(([key,value])=>`${esc(allocationLabels[key]||key)} ${v(value)}%`).join('、');
+  const mismatch=(kernelJournal.summary||data?.kernel_6211)?.warnings?.filter(w=>w.code==='rebound_gate_mismatch')||[];
+  const body=`<p><strong>${esc(trial.strategy_id||'cashflow_6211')}@${esc(trial.version||'未载入')}</strong> · ${trial.registered?'已登记人工试运行':'登记状态待核对'}。核心由同花顺定投，主动申赎由你手动执行。</p>
+    ${Object.keys(r).length?table(['部分','当前机器规格'],[
+      `<tr><td><strong>核心定投</strong></td><td>目标 ${v(a.core)}%；${allocation||'分配未记载'}。日/周/月计划以本页定投登记簿和渠道实际扣款为准，登记不会修改同花顺。</td></tr>`,
+      `<tr><td><strong>现金与短债</strong></td><td>月度总现金流研究假设 ¥${v(c.monthly_total_cashflow_cny)}；常设钱包缓冲目标 ¥${v(c.wallet_buffer_target_cny)}，用于月末归集时保留流动性。盘中可用于策略信号，核心剩余定投预留单独保护。006932 短债区间 ${band(a.bond_band)}%，月末归集闲置现金与回款；需提取时优先核对持有满30天的份额。</td></tr>`,
+      `<tr><td><strong>核心低位增配</strong></td><td>候选单次 ¥${v(b.candidate_amount_cny)}，同市场冷却 ${v(b.market_cooldown_days)} 天。A股须同时满足 ERP ≥${v(b.csi300_erp_min_pct)}%、60日回撤 ≥${v(b.csi300_60d_drawdown_min_pct)}%、谷底RSI ≤${v(b.csi300_trough_rsi_max)}；美股为回撤 ≥${v(b.us_sp500_60d_drawdown_min_pct)}%、谷底RSI ≤${v(b.us_sp500_trough_rsi_max)}；两者均要求反弹 ${band(b.rebound_band_pct)}%。</td></tr>`,
+      `<tr><td><strong>黄金</strong></td><td>000216 区间 ${v(g.floor_pct)}–${v(g.ceiling_pct)}%，底仓 ${v(g.floor_pct)}%。MA${v(g.trend_ma_days)} 上方且RSI ≤${v(g.dip_accumulate_rsi_max)} 时回调吸筹，卫星 ≥${v(g.yield_to_satellite_when_satellite_pct_at_least)}% 时让渡新增资金。月末仓位 >${v(h.trigger_weight_pct_above)}% 且RSI ≥${v(h.trigger_rsi13_min)}，将超出 ${v(h.target_weight_after_harvest_pct)}% 的合格份额回流短债，持有须满 ${v(h.minimum_holding_days)} 天。</td></tr>`,
+      `<tr><td><strong>卫星入场</strong></td><td>${v(s.candidate_pool_size)} 只候选，观察 ${v(s.trough_window_days)} 日低位：回撤参考 ${v(s.minimum_drawdown_pct)}%、谷底RSI参考 ${v(s.trough_rsi_max)}；反弹基础值 ${v(s.minimum_rebound_pct)}%（动态调节：沪深300 ERP ≥5.8% 设为 ≥2%，ERP ≤5.25% 设为 ≥4%，中性/缺失按基准 3%）。200日年化波动 ≥${v(z.minimum_200d_annualized_volatility_pct)}%、收益 ≥${v(z.minimum_200d_return_pct)}%；合格后按五维分排序、同赛道去重，单月最多2只、单只每月最多买1次；单只上限 ${v(s.single_fund_cap_pct)}%、总上限 ${v(s.maximum_portfolio_weight_pct)}%。持仓已达5%且在MA20下方时不补仓。</td></tr>`,
+      `<tr><td><strong>卫星止盈与退出</strong></td><td>常规档：持有 ≥${v(p.normal_holding_days_min)} 天、涨幅 ≥${v(p.normal_runup_pct)}%、RSI ≥${v(p.normal_rsi_min)}；极端档：持有 ≥${v(p.extreme_holding_days_min)} 天、涨幅 ≥${v(p.extreme_runup_pct)}%、RSI ≥${v(p.extreme_rsi_min)}；须另核验批次费用与净浮盈条件，符合后赎回 ${p.candidate_redeem_fraction==null?'未记载':v(p.candidate_redeem_fraction*100)}%。剩余 <¥${v(x.tail_cleanup_below_cny)} 则全清；止盈后跌破MA20且近20日回撤 ≥${v(x.post_harvest_ma20_breakdown_pullback_min_pct)}%，或月末防僵尸失效且跌破MA20，核验合格份额后退出。</td></tr>`
+    ]):empty('当前策略规格尚未载入。')}
+    ${mismatch.map(w=>`<p class="notice"><strong>规格、回测与巡检尚有差异：</strong>${esc(w.message)}。本卡不以网页阶段标签覆盖正式策略证据。</p>`).join('')}
+    <p><strong>执行闭环：</strong>每日内核生成建议 → 你在渠道操作 → 夜间采集已受理/待确认流水 → 次日内核对账与去重。网页反馈只是软记录，不干涉内核；当晚采集失败时不能视为已经完成对账。</p>
+    <p class="muted">规则来源：${esc(trial.spec_path||'待载入')}；回测：${esc(trial.backtest_report_path||'未绑定')}。本卡直接读取机器规格；规格、正式回测与内核发生冲突时须核对证据。</p>
+    <details><summary>查看完整机器规则与研究假设（随规格同步）</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify({capital:c,rules:r},null,2))}</pre></details>`;
+  return collapsiblePanel('rules','📖 6211 试运行使用边界',badge(`v${trial.version||'未载入'}`),body,'当前策略详情与版本 · 规则集中展示');
+}
 
-  const body = `
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>规则维度</th><th>确定性执行铁律</th><th>背后的量化与实盘依据（33个月消融回测实证）</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>① 活期宝常设缓冲垫 (Buffer = ¥1,200)</strong></td>
-            <td><strong>月内（1~24日）</strong>新充 ¥2,000 + 上月常留缓冲 ¥1,200 = <strong>¥3,200 T+0 直购弹药</strong>；<strong>月末（25~28日）</strong>定投扣完后，买黄金、钱包<strong>常留 ¥1,200 缓冲垫</strong>，仅将超出 ¥1,200 的余额归集 006932 短债。</td>
-            <td>消融回测实证：相比月末把钱包买光（Buffer=0），常留 ¥1,200 缓冲使 <strong>XIRR 从 9.405% 升至 9.517%</strong>、<strong>夏普比从 1.447 升至 1.457</strong>、<strong>卡玛比从 1.451 升至 1.488</strong>，且<strong>短债赎回次数减少 25%（12次→9次）</strong>，彻底解决月内多信号共振时的 T+2 赎债摩擦。</td>
-          </tr>
-          <tr>
-            <td><strong>② 方案C：定投底座不动 + 机动盘大底暴击</strong></td>
-            <td><strong>同花顺 11 项核心定投永久锁定（0次手动改计划）</strong>；仅当 A股（ERP≥6.15% & 60日跌≥7.5% & 谷底RSI≤36 企稳反弹）或美股（60日跌≥9.5% & 谷底RSI≤34 企稳反弹）出现黄金大坑时，由 <strong>40% 机动池直接发车 ¥1,000 抄底核心宽基</strong>（60天冷却期）。</td>
-            <td>传统手动按 PE/RSI 改定投计划需在 App 里手动修改 <strong>198 次</strong>，且因美股长期高估减半定投导致踏空（XIRR 降至 9.306%）；方案C <strong>0次改定投</strong>，叠加 ¥1,200 缓冲后 <strong>XIRR 跃升至 9.629%（全场最高）</strong>、累计 TWR <strong>33.85%</strong>！</td>
-          </tr>
-          <tr>
-            <td><strong>③ 方案4&5 二合一止盈铁律</strong></td>
-            <td><strong>免赎期优先止盈（主干）</strong>：持有满免赎期（多数7或30天）后，在 60日涨幅≥18% & RSI≥72 零费率赎回50%；<strong>未满免赎期仅在 60日暴涨≥25% & RSI≥78</strong> 极端过热时破例止盈。</td>
-            <td>融合方案4（抓极端泡沫）与方案5（零赎回费高夏普），回测实证 XIRR 10.13%~11.28%，最大回撤仅 -7.76%~-9.04%，卡玛比高达 1.602。</td>
-          </tr>
-          <tr>
-            <td><strong>④ 核心定投无情绪</strong></td>
-            <td>核心仓 60%（含 10% 华宝红利 009051 与建信富时100 539003）完全由同花顺自动执行，<strong>只进不出、绝不赎回</strong>。</td>
-            <td>核心定投作为组合长期穿越周期的底座，避免人性和预测干扰；AI 只在 40% 的机动防御与卫星仓上发挥无情绪轮动能力。</td>
-          </tr>
-        </tbody>
-      </table>
+function kernelPanel(){
+  const k=kernelJournal.summary||data?.kernel_6211;
+  if(!k)return collapsiblePanel('kernel','⚡ 今日操盘指导清单',badge('待导入','warn'),'<p class="muted">尚未导入早盘清单。定时任务完成核心计算并导入 JSON 后，这里将显示结果。</p>','展示早盘任务已导入的清单');
+  const acct=k.account||{},dca=k.dca_schedule||{},insts=kernelJournal.actions||[],warns=k.warnings||[],elims=k.stage2_eliminated_candidates||[],run=kernelJournal.run||{};
+  const evidencePaused=warns.some(w=>w.code==='satellite_evidence_invalidated'||w.code==='fund_identity_invalidated');
+  const bHtml=`${badge(k.window_phase||'', 'good')} ${badge(evidencePaused?'卫星新增暂停':(insts.length?`${insts.length} 项今日操作`:'今日无主动申赎'), evidencePaused?'bad':(insts.length?'warn':'good'))}`;
+  const body=`
+    ${k.validity_status==='invalidated'?'<p class="notice">此清单因基金身份错误已失效，全部旧操作建议已停用。</p>':''}
+    ${run.operation_date&&run.operation_date!==new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())?`<p class="notice">这是 ${esc(run.operation_date)} 的历史清单，今日清单尚未导入，请勿当作今日建议执行。</p>`:''}
+    <div class="kernel-provenance">
+      <div><small>操盘日期</small><strong>${esc(run.operation_date||k.date||'未知')}</strong></div>
+      <div><small>清单生成时间</small><strong>${time(run.generated_at||k.as_of)}</strong></div>
+      <div><small>持仓快照时间</small><strong>${time(run.snapshot_as_of||acct.snapshot_as_of)}</strong></div>
+      <div><small>计算内核</small><strong>${esc(run.kernel_version||k.kernel_version||'未知')}</strong></div>
     </div>
+    <div class="metrics" style="margin:10px 0 14px">
+      ${metric('账户有效总资产',`¥ ${money(acct.total_assets_cny)}`,`基金 ¥${money(acct.fund_value_cny)} + 活期宝 ¥${money(acct.effective_wallet_cash_cny)}`)}
+      ${metric('本月剩余定投预留',`¥ ${money(acct.reserved_for_remaining_dca_cny)}`,`今日待扣 ¥${money(dca.today_unpaid_cny)} + 后续 ${dca.remaining_trading_days_after_today||0} 个交易日`)}
+      ${metric('活期宝可动用机动池',`¥ ${money(acct.discretionary_wallet_cny)}`,`常设缓冲垫 ¥${money(acct.wallet_buffer_target_cny)} · 超垫净结余 ¥${money(acct.excess_above_buffer_cny)}`)}
+      ${metric('卫星当月配额与上限',`${k.monthly_state?.sat_buys_used||0} / ${k.monthly_state?.sat_buys_limit||2} 次`,`15%总上限 ¥${money(k.monthly_state?.sat_total_cap_15pct_cny)} · 7.5%单只 ¥${money(k.monthly_state?.sat_single_cap_7_5pct_cny)}`)}
+    </div>
+    <div class="kernel-section-head"><div><h3>当日建议</h3><p class="muted">按内核输出顺序核对全部建议，再登记实际处理情况。</p></div><span class="kernel-progress">已记录 ${insts.filter(i=>i.status!=='pending').length} / ${insts.length} 项</span></div>
+    <div class="kernel-action-list">${insts.length?insts.map((i,index)=>{
+      const labels={pending:'待处理',executed:'已反馈执行',partial:'部分执行',skipped:'今日跳过'};
+      return `<article class="kernel-action-card" data-kernel-card="${esc(i.action_id)}">
+        <div class="kernel-action-main">
+          <div class="kernel-action-top"><span class="kernel-step">${String(index+1).padStart(2,'0')}</span>${i.action==='buy'?badge('申购建议','good'):badge('赎回建议','warn')}<span class="kernel-nav-date">信号净值日 ${esc(i.signal_nav_date||'未提供')}</span></div>
+          <h3>${esc(i.fund_name)} <small>${esc(i.fund_code)}</small></h3>
+          <div class="kernel-action-amount"><small>建议金额</small><strong>¥ ${money(i.recommended_amount_cny)}</strong></div>
+          <p class="kernel-funding">${esc(i.funding_source||'资金通道未提供')}</p>
+          ${i.buffer_hold_alternative?`<p class="kernel-alternative">${esc(i.buffer_hold_alternative)}</p>`:''}
+          <details class="kernel-reason"><summary>查看策略触发依据</summary><p>${esc(i.reason||'未提供')}</p></details>
+        </div>
+        <div class="kernel-feedback">
+          <div class="kernel-feedback-title"><strong>执行反馈</strong><span class="kernel-status ${esc(i.status)}">${esc(labels[i.status]||'待处理')}</span></div>
+          <label>处理结果<select data-kernel-status="${esc(i.action_id)}" aria-label="${esc(i.fund_code)} 处理结果">
+            ${[['pending','待处理'],['executed','已执行 · 等待渠道核对'],['partial','部分执行'],['skipped','今日跳过']].map(([v,l])=>`<option value="${v}" ${i.status===v?'selected':''}>${l}</option>`).join('')}
+          </select></label>
+          <label>实际金额 <span>元 · 可选</span><input data-kernel-amount="${esc(i.action_id)}" aria-label="${esc(i.fund_code)} 实际金额" type="number" min="0" max="1000000" step="0.01" placeholder="填写实际操作金额" value="${i.actual_amount_cny??''}"></label>
+          <label>备注 <span>可选</span><textarea data-kernel-note="${esc(i.action_id)}" aria-label="${esc(i.fund_code)} 备注" maxlength="500" rows="2" placeholder="例如：限购、暂缓原因">${esc(i.note||'')}</textarea></label>
+          <button data-kernel-save="${esc(i.action_id)}">保存反馈</button>
+          <small class="kernel-saved-at">${i.feedback_updated_at?`已保存于 ${time(i.feedback_updated_at)}`:'反馈将保存到本机，刷新后仍保留'}</small>
+        </div>
+      </article>`;
+    }).join(''):'<div class="kernel-empty"><strong>今日无主动申赎建议</strong><p>核对渠道核心定投扣款，等待下一次清单更新。</p></div>'}</div>
+    <p class="notice kernel-notice">${esc(kernelJournal.notice||'页面反馈只作人工留痕；渠道交易记录和持仓才是确认事实。')}</p>
+    ${warns.length?`<div style="margin-top:10px">${warns.map(w=>`<p class="muted">⚠️ ${esc(w.message)}</p>`).join('')}</div>`:''}
+    ${elims.length?`<p class="muted" style="margin-top:8px"><strong>同日二阶段门禁过滤：</strong>${elims.map(e=>`${esc(e.fund_code)} ${esc(e.fund_name)} (${esc(e.score)}分 · ${esc(e.filter_reason)})`).join('；')}</p>`:''}
   `;
-
-  return collapsiblePanel(
-    'rules',
-    '📖 6211 收敛定型实盘守则与核对口径备忘（v1.1）',
-    badges,
-    body,
-    '四大纪律：¥1,200 活期宝常设缓冲 + 方案C机动盘核心大底暴击 + 二合一止盈 + 核心仓只进不出'
-  );
+  return collapsiblePanel('kernel','今日操盘指导清单',bHtml,body,'核对当日建议 · 登记实际执行 · 保留本地记录');
 }
 
 function coreDcaDraw(){
   const root=document.querySelector('#core-dca-root');
   if(!root)return;
-  const snap=data?.portfolios?.[0];
-  const tr = getTradeReconData();
-  const executedAip = Number(tr.aip_cny || 900);
-  const executedBuy = Number(tr.buy_cny || 1001.2);
-  const totalExecuted = executedAip + executedBuy;
-  const walletCash = Number(snap?.cash || tr.wallet_cash_cny || 502.57);
-
-  const todayDay = new Date().getDate();
-  const phaseLabel = todayDay <= 24 ? '月内机动期 (1~24日)' : (todayDay <= 28 ? '月末归集日 (25~28日)' : '月末调整期');
-  const phaseDesc = todayDay <= 24 ? '活期宝待命 · 卫星企稳 T+0 直购' : '定投已扣完 · 一次性归集黄金短债';
-
+  const snap=data?.portfolios?.[0],tr=getTradeReconData(),trial=data?.trial_6211||{};
   root.innerHTML=`
     <div class="metrics" style="margin:16px 0 18px">
-      ${metric('本月交易对账（实测）', `¥ ${money(totalExecuted)}`, `定投已扣 ¥${money(executedAip)} + 申购 ¥${money(executedBuy)} · 共 ${tr.active_order_count} 笔`)}
-      ${metric('活期宝钱包余额', `¥ ${money(walletCash)}`, `待扣预留 ¥1,300 · 月度 2,000 机动池无闲置`)}
-      ${metric('当前月度调度窗口', phaseLabel, phaseDesc)}
-      ${metric('已登记定投计划', `${coreDcaDraft.length} 项（${coreDcaState?.locked?'🔒 已锁定':'🔓 编辑中'}）`, '日定投 8 项 · 周定投 2 项 · 月定投 1 项')}
+      ${metric('持仓快照',date(snap?.as_of),'渠道只读快照；非实时余额')}
+      ${metric('本月交易归档',tr?tr.month:'待采集',tr?`${Number(tr.active_order_count)||0} 笔有效订单`:'扣款与待确认不可核对')}
+      ${metric('核心定投登记',`${coreDcaDraft.length} 项`,coreDcaState?.locked?'🔒 本地计划已锁定':'🔓 本地计划可编辑')}
+      ${metric('策略状态',trial.registered?'已登记研究候选':'未登记','研究观察；交易权限未开放')}
     </div>
-
     ${dcaViewToolbar()}
+    ${rulesPanel()}
+    ${kernelPanel()}
     ${managedAllocationPanel()}
     ${tradeReconciliationPanel()}
     ${satelliteCandidatePanel()}
     ${coreDcaPlanPanel()}
     ${satelliteFocusPanel()}
     ${satelliteIndustryPanel()}
-    ${rulesPanel()}
   `;
 }
 
@@ -885,15 +585,16 @@ document.addEventListener('click', async event => {
   // Restore compact view
   const compactBtn = event.target.closest('[data-compact-view]');
   if (compactBtn) {
-    collapseState.alloc = true;
-    collapseState.recon = true;
-    collapseState.candidates = true;
+    collapseState.kernel = true;
+    collapseState.alloc = false;
+    collapseState.recon = false;
+    collapseState.candidates = false;
     collapseState.candidates_all = false;
     collapseState.plans = false;
     collapseState.order_log = false;
     collapseState.focus = false;
     collapseState.industries = false;
-    collapseState.rules = false;
+    collapseState.rules = true;
     saveCollapseState();
     coreDcaDraw();
     return;
@@ -908,7 +609,7 @@ document.addEventListener('click', async event => {
     return;
   }
 
-  // Toggle 18 candidate routes vs top-5
+  // Toggle all candidate routes vs top-5
   const candAllBtn = event.target.closest('[data-toggle-candidates-all]');
   if (candAllBtn) {
     collapseState.candidates_all = !collapseState.candidates_all;
@@ -920,6 +621,20 @@ document.addEventListener('click', async event => {
   // Core DCA Lock / Save actions
   const button = event.target.closest('button');
   if (!button) return;
+
+  if ('kernelSave' in button.dataset) {
+    const actionId=button.dataset.kernelSave;
+    const status=document.querySelector(`[data-kernel-status="${actionId}"]`)?.value;
+    const rawAmount=document.querySelector(`[data-kernel-amount="${actionId}"]`)?.value;
+    const note=document.querySelector(`[data-kernel-note="${actionId}"]`)?.value||'';
+    button.disabled=true;
+    try{
+      const response=await fetch('/api/kernel-6211/actions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action_id:actionId,status,actual_amount_cny:rawAmount===''?null:Number(rawAmount),note})});
+      const result=await response.json(); if(!response.ok)throw Error(result.error||'保存失败');
+      kernelJournal=result; coreDcaDraw(); toast('执行反馈已保存到本机数据库。');
+    }catch(error){toast(error.message,'bad');button.disabled=false;}
+    return;
+  }
 
   if ('dcaLock' in button.dataset) {
     if (button.dataset.dcaLock === 'true' && JSON.stringify(coreDcaDraft) !== JSON.stringify(coreDcaState.plans)) {
@@ -1021,10 +736,7 @@ document.addEventListener('input', event => {
     managedBudget = Number(event.target.value) || 0;
     coreDcaDraw();
     const input = document.querySelector('#managed-budget-input');
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    if (input) input.focus();
     return;
   }
   if (!coreDcaState?.locked && 'dcaAmount' in event.target.dataset) {

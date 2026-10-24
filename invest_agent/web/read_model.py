@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import hashlib
 import json
+import math
 from pathlib import Path
 import sqlite3
 from zoneinfo import ZoneInfo
@@ -56,6 +57,7 @@ STRATEGIES = {
     "dca_baseline": "631 长期定投", "new_money_trend_rs": "趋势与相对强弱",
     "drawdown_budget_add": "回撤预算加仓", "sleeve_drawdown_recovery": "袖套回撤修复",
     "hierarchical_risk_budget_valuation": "分层风险预算与估值",
+    "cashflow_6211": "6211 人工复核策略",
 }
 JOB_NAMES = {
     "portfolio_daily": "每日持仓快照", "fund_data_daily": "基金净值",
@@ -97,6 +99,8 @@ class Dashboard:
             self.database,
             Path(str(self.database) + "-wal"),
             self.root / "data/private/web_core_dca.sqlite3",
+            self.root / "data/private/kernel_6211_state.sqlite3",
+            self.root / "data/private/kernel_6211_journal.sqlite3",
             Path(__file__),
         ]
         paths.extend((self.root / "config").glob("*.json"))
@@ -104,7 +108,13 @@ class Dashboard:
         paths.extend((self.root / "strategies/specs").glob("*.json"))
         paths.extend((self.root / "data/private/automation").glob("*.json"))
         paths.extend((self.root / "data/private/reports").glob("*.json"))
+        paths.append(self.root / "data/reports/cashflow_6211_converged_v1_1.json")
+        paths.append(self.root / "data/reports/cashflow_6211_converged_v2_0.json")
+        paths.append(self.root / "data/reports/cashflow_6211_converged_v2_1.json")
+        paths.append(self.root / "data/reports/cashflow_6211_converged_v2_2.json")
         digest = hashlib.sha256()
+        # Channel eligibility is only valid for its Shanghai observation date.
+        digest.update(datetime.now(TZ).date().isoformat().encode())
         for path in sorted(set(paths), key=lambda value: str(value)):
             try:
                 stat = path.stat()
@@ -194,6 +204,8 @@ class Dashboard:
             fund_types[code] = row["fund_type"]
             buckets[code] = row["position_bucket"]
             type_sources[code] = bucket_sources[code] = "监控基金目录"
+            if "tags" in row:
+                tags[code] = row["tags"]
         for snap in reversed(self.portfolios()):
             for row in snap["positions"]:
                 if row.get("fund_name"):
@@ -216,8 +228,25 @@ class Dashboard:
             FROM fund_nav_observations n JOIN data_batches b USING(batch_id)
             WHERE n.provider_id='akshare_eastmoney' AND b.quality_status IN ('pass','partial')) WHERE rn=1""")}
         funds = []
+        held_role_overrides = {r["fund_code"]: r.get("position_bucket_if_held")
+                               for r in config["fund_sources"].get("excluded_observation_funds", [])}
+        satellite_pool = self.json("config/satellite_observation_pool_v2.json", {})
+        held_share_families = {r.get("fund_family_id"): r for r in satellite_pool.get("routes", [])
+                              if r.get("fund_family_id") != r.get("fund_code")}
         for fund in universe:
             code = fund.fund_code
+            # Retiring an A share from observation does not retire the user's
+            # actual holding. The published pool has already verified this A/C
+            # family identity; inherit classification only, never code or name.
+            if "current_portfolio_position" in fund.reasons and code in held_share_families:
+                family = held_share_families[code]
+                buckets.setdefault(code, "卫星仓")
+                fund_types.setdefault(code, family["theme"])
+                bucket_sources.setdefault(code, "已核验同基金份额归属（实际持仓）")
+                type_sources.setdefault(code, "已核验同基金份额归属（实际持仓）")
+            if "current_portfolio_position" in fund.reasons and held_role_overrides.get(code):
+                buckets[code] = held_role_overrides[code]
+                bucket_sources[code] = "用户最新持仓归属（已退出观察）"
             nav = latest.get(code, {})
             nav_date = nav.get("nav_date")
             lag = (now.date() - datetime.fromisoformat(nav_date).date()).days if nav_date else None
@@ -255,13 +284,63 @@ class Dashboard:
         return rows
 
     def backtests(self):
+        from invest_agent.data.identity import FundIdentityRegistry
+        identities = FundIdentityRegistry(self.root)
         catalog = self.json("config/web_backtest_catalog_v1.json", {"results": []})
         results = {}
         for entry in catalog.get("results", []):
             path = self.root / entry.get("report_path", "")
             if not path.is_file():
                 continue
-            report = json.loads(path.read_text())
+            artifact = json.loads(path.read_text())
+            identity_issue = identities.report_issue(entry.get("report_path", ""))
+            if identity_issue:
+                results[(entry.get("strategy_id"), entry.get("strategy_version"))] = {
+                    "label": entry.get("label"), "classification": "invalidated_fund_identity",
+                    "gate": {"status": "blocked", "reason": identity_issue},
+                    "metrics": {}, "variants": [], "method_limits": [identity_issue],
+                    "report_path": entry.get("report_path"),
+                }
+                continue
+            if artifact.get("report_type") == "cashflow_6211_converged_trial":
+                key = (entry.get("strategy_id"), entry.get("strategy_version"))
+                if key != (artifact.get("strategy_id"), artifact.get("strategy_version")):
+                    continue
+                selected = next((item for item in artifact.get("variants", [])
+                    if item.get("variant_id") == artifact.get("selected_variant_id")), None)
+                if selected is None:
+                    continue
+                raw = selected["metrics"]
+                results[key] = {
+                    "label": entry.get("label"), "scenario_id": selected["variant_id"],
+                    "mode": artifact.get("mode"), "classification": artifact.get("classification"),
+                    "gate": artifact.get("gate"), "profile_id": selected["variant_id"],
+                    "metrics": {
+                        "start_date": artifact.get("period", {}).get("start_date"),
+                        "end_date": artifact.get("period", {}).get("end_date"),
+                        "time_weighted_return_pct": raw.get("twr_cumulative_pct"),
+                        "xirr_pct": raw.get("xirr_pct"),
+                        "annualized_return_pct": None,
+                        "annualized_volatility_pct": raw.get("annualized_vol_pct"),
+                        "maximum_drawdown_pct": raw.get("max_drawdown_pct"),
+                        "contributions_cny": str(artifact.get("total_contributions_cny") or artifact.get("monthly_cashflow_cny", 0) * 33),
+                        "final_value_cny": raw.get("final_value_cny"),
+                        "purchase_fees_cny": raw.get("total_purchase_fees_cny"),
+                    },
+                    "variants": [{"label": item.get("label"), "xirr_pct": item.get("metrics", {}).get("xirr_pct"),
+                                  "maximum_drawdown_pct": item.get("metrics", {}).get("max_drawdown_pct"),
+                                  "final_value_cny": item.get("metrics", {}).get("final_value_cny")}
+                                 for item in artifact.get("variants", [])],
+                    "method_limits": artifact.get("method_limits", []),
+                    "report_path": entry.get("report_path"),
+                }
+                continue
+            report = artifact.get("result", artifact)
+            identity = report.get("strategy")
+            if identity and (identity.get("strategy_id"), identity.get("strategy_version")) != (
+                entry.get("strategy_id"), entry.get("strategy_version")
+            ):
+                continue
             profiles = report.get("profile_results") or []
             if not profiles or not isinstance(profiles[0].get("metrics"), dict):
                 continue
@@ -297,7 +376,8 @@ class Dashboard:
                           "mode": spec.get("mode"), "status": spec.get("status"), "backtest": backtests.get(key),
                           "registration": registration, "spec": spec,
                           "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-        items.sort(key=lambda x: (not x["is_benchmark"], not x["registered"], x["name"], x["version"] or ""))
+        items.sort(key=lambda x: (not x["is_benchmark"], not x["registered"], x["name"],
+                                  tuple(-int(part) for part in (x["version"] or "0.0.0").split("."))))
         return {"items": items, "registry_valid": registry_valid,
                 "execution_status": "未登记实盘执行策略", "benchmark": "dca_baseline@1.5.0"}
 
@@ -381,7 +461,12 @@ class Dashboard:
 
     def satellite_industries(self):
         """Show the 31-industry radar, candidate routes, and deterministic 6211 signal states."""
+        from invest_agent.data.identity import FundIdentityRegistry
+        identities = FundIdentityRegistry(self.root)
         config = self.json("config/satellite_industry_watchlist_v1.json", {})
+        runtime_policy = self.json("config/6211_runtime_policy_v1.json", {})
+        scoring_enabled = bool(runtime_policy.get("satellite_research_scoring_enabled", False))
+        scoring_now = datetime.now(TZ)
         industries = config.get("industries", [])
         rows = self.rows("""
             WITH ranked AS (
@@ -404,95 +489,110 @@ class Dashboard:
         """) if industries else []
         latest = {row["series_id"]: row for row in rows}
 
-        def eval_fund_signal(code: str) -> dict:
-            pts = self.series(code)
-            if len(pts) < 20:
-                return {"fund_code": code, "status": "pending_bootstrap", "observations": len(pts)}
-            window = pts[-60:] if len(pts) >= 60 else pts
-            navs = [float(p["display_nav"]) for p in window]
-            rsis = [float(p["rsi_13"]) for p in window if p.get("rsi_13") is not None]
-            cur_nav = navs[-1]
-            peak_60 = max(navs)
-            peak_idx = navs.index(peak_60)
-            post_peak_navs = navs[peak_idx:]
-            trough_after_peak = min(post_peak_navs)
-            all_navs = [float(p["display_nav"]) for p in pts]
-            all_peak = max(all_navs)
-            ma_200 = sum(all_navs[-200:]) / 200.0 if len(all_navs) >= 200 else sum(all_navs) / len(all_navs)
-            above_ma200 = cur_nav >= ma_200
-            dd_60 = (cur_nav / peak_60 - 1.0) * 100.0 if peak_60 > 0 else 0.0
-            max_dd_60 = (trough_after_peak / peak_60 - 1.0) * 100.0 if peak_60 > 0 else 0.0
-            total_dd = (cur_nav / all_peak - 1.0) * 100.0 if all_peak > 0 else 0.0
-            rebound_60 = (cur_nav / trough_after_peak - 1.0) * 100.0 if trough_after_peak > 0 else 0.0
-            post_peak_rsis = [
-                float(p["rsi_13"]) for p in window[peak_idx:] if p.get("rsi_13") is not None
-            ]
-            cur_rsi = rsis[-1] if rsis else 50.0
-            min_rsi = min(post_peak_rsis) if post_peak_rsis else cur_rsi
-
-            # Composite Odds & Exhaustion Score (0..100)
-            dd_ref = max(abs(max_dd_60), abs(total_dd) * 0.8) / 100.0
-            dd_score = min(100.0, (dd_ref / 0.35) * 100.0)
-            exh_score = min(100.0, max(0.0, (40.0 - min_rsi) / 35.0 * 100.0))
-            reb_ratio = rebound_60 / 100.0
-            if reb_ratio <= 0.12:
-                rec_score = min(100.0, max(0.0, (reb_ratio / 0.10) * 100.0))
-            else:
-                rec_score = max(15.0, 100.0 - (reb_ratio - 0.12) * 500.0)
-            odds_score = round(0.40 * dd_score + 0.35 * exh_score + 0.25 * rec_score, 1)
-
-            trough_60_global = min(navs)
-            runup_60 = (peak_60 / trough_60_global - 1.0) * 100.0 if trough_60_global > 0 else 0.0
-            trailing_profit_lock = bool(runup_60 >= 18.0 and abs(dd_60) >= 3.0)
-
-            is_trough = (abs(max_dd_60) >= 15.0 or abs(total_dd) >= 20.0) and (min_rsi <= 30.0)
-            is_rebound = rebound_60 >= 3.0 and cur_rsi <= 70.0 and rebound_60 <= 18.0 and not trailing_profit_lock
-            if is_trough and is_rebound:
-                stage = "stage2_entry_confirmed"
-            elif is_trough:
-                stage = "stage1_trough_watch"
-            elif trailing_profit_lock or cur_rsi >= 70.0:
-                stage = "overbought_alert"
-            else:
-                stage = "neutral"
-            return {
-                "fund_code": code,
-                "status": "ready",
-                "observations": len(pts),
-                "nav_date": pts[-1]["nav_date"],
-                "nav": round(cur_nav, 4),
-                "ma_200": round(ma_200, 4),
-                "above_ma200": above_ma200,
-                "rsi_13": round(cur_rsi, 1),
-                "min_rsi_60d": round(min_rsi, 1),
-                "dd_60d_pct": round(dd_60, 1),
-                "total_dd_pct": round(total_dd, 1),
-                "rebound_from_trough_pct": round(rebound_60, 1),
-                "odds_score": odds_score,
-                "trailing_profit_lock": trailing_profit_lock,
-                "stage": stage,
-            }
-
-        fee_catalog = self.json("config/fund_fee_rules_v1.json", {})
-        fee_by_code = {item["fund_code"]: item for item in fee_catalog.get("funds", [])}
-
-        route_signals = {}
-        for code in ("006932", "000216"):
-            route_signals[code] = eval_fund_signal(code)
-        for route in config.get("candidate_routes", []):
-            code = route.get("fund_code")
-            if code:
-                route_signals[code] = eval_fund_signal(code)
-
         pe_300_raw = latest.get("index_valuation:000300:pe_ttm", {}).get("value")
         cn_10y_raw = latest.get("market_series:bond_yield:CN_10Y", {}).get("value")
         pe_300 = float(pe_300_raw) if pe_300_raw is not None else None
         cn_10y = float(cn_10y_raw) if cn_10y_raw is not None else None
         erp_pct = round(100.0 / pe_300 - cn_10y, 2) if (pe_300 and pe_300 > 0 and cn_10y is not None) else None
+        erp_inputs = [latest.get(key, {}) for key in (
+            "index_valuation:000300:pe_ttm", "market_series:bond_yield:CN_10Y")]
+        if scoring_enabled and any(not row.get("observation_date") or
+                (scoring_now.date() - datetime.fromisoformat(row["observation_date"]).date()).days >
+                int(runtime_policy.get("maximum_erp_age_calendar_days", 4)) for row in erp_inputs):
+            erp_pct = None
+        effective_rebound_min_pct = (
+            2.0 if (erp_pct is not None and erp_pct >= 5.80)
+            else (4.0 if (erp_pct is not None and erp_pct <= 5.25) else 3.0)
+        )
+
+        from invest_agent.strategies.cashflow_6211 import evaluate_satellite_fund_signal
+
+        def eval_fund_signal(code: str) -> dict:
+            pts = [p for p in self.series(code) if str(p["nav_date"]) <= scoring_now.date().isoformat()]
+            is_defensive = code in ("006932", "000216")
+            if scoring_enabled and pts and (scoring_now.date()-datetime.fromisoformat(pts[-1]["nav_date"]).date()).days > int(runtime_policy.get("maximum_nav_age_calendar_days", 7)):
+                return {"fund_code": code, "status": "stale_nav", "stage": "data_refresh_required",
+                        "observations": len(pts), "nav_date": pts[-1]["nav_date"], "reason": "净值过旧，等待更新后评分"}
+            v23_entry = bool(runtime_policy.get("v2_3_right_side_trend_protection", False)) and not is_defensive
+            return evaluate_satellite_fund_signal(
+                pts,
+                fund_code=code,
+                erp_pct=erp_pct,
+                is_defensive=is_defensive,
+                allow_bootstrap_anti_zombie=not scoring_enabled or is_defensive,
+                minimum_observations=int(runtime_policy.get("minimum_nav_observations", 201))
+                    if scoring_enabled and not is_defensive else 20,
+                require_ma20_when_200d_negative=v23_entry,
+                max_entry_rebound=0.12 if v23_entry else None,
+                max_entry_rsi_13=55.0 if v23_entry else 70.0,
+            )
+
+        fee_catalog = self.json("config/fund_fee_rules_v1.json", {})
+        fee_by_code = {item["fund_code"]: item for item in fee_catalog.get("funds", [])}
+
+        trade_advice_allowed = bool(runtime_policy.get("satellite_trade_advice_allowed", False))
+        route_signals = {}
+        route_identities = {}
+        route_channels = {}
+        for code in ("006932", "000216"):
+            route_signals[code] = eval_fund_signal(code)
+        for route in config.get("candidate_routes", []):
+            code = route.get("fund_code")
+            if code:
+                identity = identities.check(code, route.get("fund_name", ""))
+                route_identities[code] = identity
+                channel = route.get("channel") or {}
+                observed_at = str(channel.get("observed_at") or "")
+                channel_current = observed_at[:10] == datetime.now(TZ).date().isoformat()
+                route_channels[code] = {"status": channel.get("purchase_status", "unknown"),
+                                        "observed_at": observed_at or None,
+                                        "minimum_purchase_cny": channel.get("minimum_purchase_cny"),
+                                        "maximum_single_purchase_cny": channel.get("maximum_single_purchase_cny"),
+                                        "observed_remaining_daily_capacity_cny": channel.get("observed_remaining_daily_capacity_cny"),
+                                        "current": channel_current}
+                route_channels[code]["daily_capacity_verified_current"] = bool(
+                    channel_current and route.get("daily_capacity_threshold_verified"))
+                route_channels[code]["trade_advice_allowed"] = bool(
+                    trade_advice_allowed and identity["status"] == "verified"
+                )
+                if identity["status"] in {"quarantined", "mismatch"}:
+                    route_signals[code] = {"status": "blocked_identity", "stage": "identity_blocked",
+                                           "reason": identity["reason"]}
+                elif scoring_enabled and identity["status"] == "verified":
+                    route_signals[code] = {
+                        **eval_fund_signal(code),
+                        "research_only": not trade_advice_allowed,
+                        "advisory_signal_allowed": trade_advice_allowed,
+                        "score_model": "6211_frozen_pool_research_v1",
+                    }
+                elif config.get("pool_version") == 2 and (
+                    identity["status"] != "verified" or not channel_current
+                    or channel.get("purchase_status") not in {"open", "limited"}
+                ):
+                    route_signals[code] = {"status": "blocked_channel", "stage": "channel_verification_required",
+                                           "reason": "身份或当日渠道可申购证据不足；等待只读刷新"}
+                elif config.get("pool_version") == 2 and route.get("observation_tier") == "regional_capacity_pending":
+                    route_signals[code] = {"status": "blocked_capacity", "stage": "daily_capacity_verification_required",
+                                           "reason": "区域备选；可申购不等于已证明日容量至少1000元，待额度确认"}
+                elif config.get("pool_version") == 2:
+                    route_signals[code] = {"status": "observation_only", "stage": "pool_review",
+                                           "reason": "当前仅构建和核验行业观察池，暂不评分或生成入场信号"}
+                else:
+                    route_signals[code] = eval_fund_signal(code)
 
         return {
             "status": config.get("status", "unavailable"),
+            "pool_version": config.get("pool_version", 1),
+            "channel_verified_at": config.get("channel_verified_at"),
+            "observation_only": config.get("pool_version") == 2,
+            "research_scoring_enabled": scoring_enabled,
+            "scoring_revision": runtime_policy.get("policy_id"),
+            "satellite_trade_advice_allowed": trade_advice_allowed,
+            "reference_routes": config.get("reference_routes", []),
+            "pending_c_share_reviews": config.get("pending_c_share_reviews", []),
+            "sector_categories": config.get("sector_categories", []),
             "source": "股叉叉 / 本地校验仓",
+            "fee_rules_observed_at": fee_catalog.get("observed_at"),
             "focus_themes": [
                 {key: theme[key] for key in ("id", "name", "industry_codes", "local_proxy_funds", "proxy_scope", "route_status")}
                 for theme in config.get("focus_themes", [])
@@ -501,6 +601,27 @@ class Dashboard:
                 {
                     **{key: route[key] for key in ("fund_code", "fund_name", "theme", "evidence_status", "limitation")},
                     "signal": route_signals.get(route["fund_code"], {}),
+                    "identity": route_identities.get(route["fund_code"], {}),
+                    "group_id": route.get("group_id"),
+                    "route_role": route.get("route_role"),
+                    "risk_cluster": route.get("risk_cluster"),
+                    "fund_family_id": route.get("fund_family_id"),
+                    "share_class": route.get("share_class"),
+                    "region": route.get("region"),
+                    "vehicle_kind": route.get("vehicle_kind"),
+                    "tags": route.get("tags", []),
+                    "minimum_daily_capacity_cny": route.get("minimum_daily_capacity_cny"),
+                    "observation_tier": route.get("observation_tier"),
+                    "daily_capacity_threshold_verified": route.get("daily_capacity_threshold_verified", False),
+                    "rotation_route_status": route.get("rotation_route_status"),
+                    "tracking_benchmark": route.get("tracking_benchmark"),
+                    "identity_metadata_batch_id": route.get("identity_metadata_batch_id"),
+                    "channel_verification": route_channels.get(route["fund_code"], {}),
+                    "advisory_signal_allowed": bool(
+                        route_signals.get(route["fund_code"], {}).get(
+                            "advisory_signal_allowed", route.get("advisory_signal_allowed", False)
+                        )
+                    ),
                     "fee_rule": fee_by_code.get(route["fund_code"], {}),
                 }
                 for route in config.get("candidate_routes", [])
@@ -513,6 +634,11 @@ class Dashboard:
                 "000300_pe_ttm": pe_300_raw,
                 "cn_10y_yield": cn_10y_raw,
                 "csi300_erp_pct": erp_pct,
+                "effective_rebound_min_pct": effective_rebound_min_pct,
+                "erp_regime": (
+                    "high_odds_equity_cheap" if (erp_pct is not None and erp_pct >= 5.80)
+                    else ("low_odds_equity_expensive" if (erp_pct is not None and erp_pct <= 5.25) else "neutral")
+                ),
                 "399975_pe_pct": latest.get("index_valuation:399975:pe_pct", {}).get("value"),
                 "399975_pb_pct": latest.get("index_valuation:399975:pb_pct", {}).get("value"),
                 "000300_pb_pct": latest.get("index_valuation:000300:pb_pct", {}).get("value"),
@@ -570,6 +696,55 @@ class Dashboard:
             "recent_orders": [],
         }
 
+    def trial_6211(self):
+        """Expose the recorded research contract without promoting it to execution."""
+        spec_path = "strategies/specs/cashflow_6211_v2_3_1.json"
+        spec = self.json(spec_path)
+        if spec is None:
+            spec_path = "strategies/specs/cashflow_6211_v2_3_0.json"
+            spec = self.json(spec_path)
+        if spec is None:
+            spec_path = "strategies/specs/cashflow_6211_v2_1_0.json"
+            spec = self.json(spec_path)
+        if spec is None:
+            spec_path = "strategies/specs/cashflow_6211_v2_0_0.json"
+            spec = self.json(spec_path)
+        if spec is None:
+            spec_path = "strategies/specs/cashflow_6211_v1_1_0.json"
+            spec = self.json(spec_path, {})
+        registry = self.json("strategies/registry.json", {})
+        try:
+            registrations = validate_strategy_registry(registry, workspace_root=self.root)
+        except (ValueError, FileNotFoundError, KeyError):
+            registrations = {}
+        registered = (spec.get("strategy_id"), spec.get("strategy_version")) in registrations
+        capital = spec.get("inputs", {}).get("capital", {})
+        return {
+            "strategy_id": spec.get("strategy_id"),
+            "version": spec.get("strategy_version"),
+            "mode": spec.get("mode"),
+            "status": spec.get("status"),
+            "registered": registered,
+            "comparison_benchmark": spec.get("inputs", {}).get("comparison_benchmark"),
+            "discretionary_max_cny": capital.get("monthly_discretionary_max_cny", 0),
+            "selling_allowed": spec.get("rules", {}).get("execution", {}).get("selling_allowed", False),
+            "known_blockers": spec.get("known_blockers", []),
+            "rules": spec.get("rules", {}),
+            "capital": capital,
+            "spec_path": spec_path,
+            "backtest_report_path": spec.get("backtest_scenarios", {}).get("report_path"),
+        }
+
+    def kernel_6211(self, now: datetime):
+        from .checklist_6211_service import Kernel6211Journal
+        try:
+            journal = Kernel6211Journal(self.root)
+            if not journal.path.is_file():
+                return None
+            return journal.current().get("summary")
+        except Exception:
+            return None
+
     def payload(self):
         now = datetime.now(TZ)
         portfolios = self.portfolios()
@@ -577,6 +752,8 @@ class Dashboard:
                 "funds": self.funds(now), "portfolios": portfolios,
                 "latest_fund_income": self.latest_fund_income(portfolios),
                 "trade_reconciliation": self.trade_reconciliation(portfolios, now),
+                "trial_6211": self.trial_6211(),
+                "kernel_6211": self.kernel_6211(now),
                 "market_indices": self.market_indices(),
                 "satellite_industries": self.satellite_industries(),
                 "strategies": self.strategies(), "maintenance": self.maintenance(),

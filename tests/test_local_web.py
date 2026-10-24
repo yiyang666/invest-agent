@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from invest_agent.aijijin_onboarding import AijijinOnboarding, AijijinOnboardingError
-from invest_agent.credentials import CredentialStoreError, KeychainCredentialStore
+from invest_agent.credentials import CredentialStoreError, KeychainCredentialStore, ProjectCredentialStore, integration_status
+from invest_agent.market_credentials import collector_environment, command_for
 from invest_agent.data.portfolio_store import clean_snapshot, save_snapshot
 from invest_agent.web.read_model import Dashboard
 from invest_agent.web.server import make_handler
@@ -25,6 +26,41 @@ def sample():
 
 
 class CredentialStoreTests(unittest.TestCase):
+    def test_project_store_is_owner_only_and_status_never_returns_token(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProjectCredentialStore(Path(directory))
+            self.assertFalse(store.configured('jin10'))
+            store.set('jin10', 'fixture-local-market-secret')
+            self.assertTrue(store.configured('jin10'))
+            self.assertEqual(store.get('jin10'), 'fixture-local-market-secret')
+            self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(store.path.parent.stat().st_mode & 0o777, 0o700)
+            with patch.dict('os.environ', {'GUCHACHA_MCP_TOKEN': '', 'JIN10_MCP_TOKEN': ''}):
+                status = integration_status(store)
+            self.assertNotIn('fixture-local-market-secret', json.dumps(status))
+            self.assertEqual(status[1]['storage'], '项目私有数据库')
+
+    def test_project_store_rejects_loose_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ProjectCredentialStore(Path(directory))
+            store.set('jin10', 'fixture-local-market-secret')
+            store.path.chmod(0o644)
+            with self.assertRaisesRegex(CredentialStoreError, 'credential_store_permissions'):
+                store.get('jin10')
+
+    def test_collector_uses_local_store_without_exposing_token_in_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = ProjectCredentialStore(root)
+            store.set('jin10', 'fixture-local-market-secret')
+            with patch.dict('os.environ', {'JIN10_MCP_TOKEN': '', 'GUCHACHA_MCP_TOKEN': ''}):
+                environment = collector_environment(root)
+            self.assertEqual(environment['JIN10_MCP_TOKEN'], 'fixture-local-market-secret')
+            command = command_for('quotes', [], root)
+            self.assertNotIn('fixture-local-market-secret', ' '.join(command))
+            with self.assertRaises(ValueError):
+                command_for('quotes', ['arbitrary'], root)
+
     def test_keychain_write_uses_stdin_and_never_process_arguments(self):
         store = KeychainCredentialStore.__new__(KeychainCredentialStore)
         store.account = 'fixture-user'
@@ -46,6 +82,21 @@ class CredentialStoreTests(unittest.TestCase):
         with patch('invest_agent.credentials.subprocess.run', return_value=completed):
             with self.assertRaisesRegex(CredentialStoreError, 'keychain_locked'):
                 store.set('guchacha', 'fixture-token')
+
+    def test_stored_token_is_distinguished_from_locked_keychain_without_reading_secret(self):
+        store = KeychainCredentialStore.__new__(KeychainCredentialStore)
+        store.account = 'fixture-user'
+        def security_call(args, **kwargs):
+            self.assertIs(kwargs['stdout'], subprocess.DEVNULL)
+            self.assertIs(kwargs['stderr'], subprocess.DEVNULL)
+            return subprocess.CompletedProcess(args, 36 if '-w' in args else 0)
+        with patch('invest_agent.credentials.subprocess.run', side_effect=security_call) as run, \
+                patch.dict('os.environ', {'GUCHACHA_MCP_TOKEN': '', 'JIN10_MCP_TOKEN': ''}):
+            items = integration_status(store)
+        self.assertEqual(len(items), 2)
+        self.assertTrue(all(item['stored'] and not item['configured'] for item in items))
+        self.assertTrue(all(item['state'] == 'keychain_locked' for item in items))
+        self.assertTrue(all('-w' not in call.args[0] for call in run.call_args_list[1::2]))
 
 
 class AijijinOnboardingTests(unittest.TestCase):
@@ -169,6 +220,18 @@ class WebBoundaryTests(unittest.TestCase):
         self.assertIn(b'400',self.request('/api/nav?code=bad'))
         self.assertIn(b'404',self.request('/api/dashboard',method='POST'))
 
+    def test_tailnet_host_requires_explicit_allowlist_and_same_origin(self):
+        host = '100.125.188.43:8765'
+        self.assertIn(b'403', self.request('/', host=host))
+        handler = make_handler(Path('.'), self.credential_store, self.aijijin_onboarding,
+                               allowed_tailnet_host='100.125.188.43')
+        self.assertIn(b'200 OK', self.request('/', host=host, handler=handler))
+        self.assertIn(b'403', self.request('/', host=host,
+                                          origin='http://attacker.example', handler=handler))
+        self.assertIn(b'403', self.request('/', host='attacker.example', handler=handler))
+        with self.assertRaises(ValueError):
+            make_handler(Path('.'), allowed_tailnet_host='0.0.0.0')
+
     def test_market_refresh_is_exact_reviewed_action(self):
         completed = subprocess.CompletedProcess([], 0)
         with patch('invest_agent.web.server.subprocess.run', return_value=completed) as run:
@@ -205,6 +268,23 @@ class WebBoundaryTests(unittest.TestCase):
         self.assertNotIn(secret.encode(), response)
         self.assertEqual(self.credential_store.secrets['guchacha'], secret)
 
+    def test_web_saves_market_token_to_private_database_without_readback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            handler = make_handler(root)
+            secret = 'fixture-market-token-not-for-response'
+            body = json.dumps({'provider': 'jin10', 'token': secret}).encode()
+            response = self.request('/api/integrations', method='POST', body=body,
+                                    content_type='application/json', handler=handler)
+            self.assertIn(b'200 OK', response)
+            self.assertNotIn(secret.encode(), response)
+            status = self.request('/api/integrations', handler=handler)
+            self.assertIn(b'"state": "configured"', status)
+            self.assertNotIn(secret.encode(), status)
+            store = ProjectCredentialStore(root)
+            self.assertEqual(store.get('jin10'), secret)
+            self.assertEqual(store.path.stat().st_mode & 0o777, 0o600)
+
     def test_aijijin_status_and_init_never_echo_one_time_token(self):
         status = self.request('/api/aijijin')
         self.assertIn(b'200 OK', status)
@@ -237,6 +317,15 @@ class WebBoundaryTests(unittest.TestCase):
         self.assertNotIn(b'secret', response)
         self.assertNotIn(b'private path', response)
 
+    def test_market_refresh_reports_unavailable_private_store_without_requesting_token(self):
+        with patch.object(self.credential_store, 'configured', side_effect=CredentialStoreError('credential_store_permissions')), \
+                patch.dict('os.environ', {'JIN10_MCP_TOKEN': ''}), \
+                patch('invest_agent.web.server.subprocess.run') as run:
+            response = self.request('/api/market-refresh', method='POST')
+        self.assertIn(b'503', response)
+        self.assertIn(b'credential_unavailable', response)
+        run.assert_not_called()
+
     def test_api_uses_local_model_and_hides_exceptions(self):
         with patch.object(Dashboard,'payload',return_value={'local_only':True}):
             self.assertIn(b'"local_only": true',self.request('/api/dashboard'))
@@ -246,21 +335,81 @@ class WebBoundaryTests(unittest.TestCase):
 
 
 class FundWatchCatalogTests(unittest.TestCase):
-    def test_satellite_watchlist_keeps_original_industries_and_adds_agriculture(self):
+    def test_latest_satellite_reference_roles_override_legacy_core_labels(self):
+        pool = json.loads(Path('config/satellite_observation_pool_v2.json').read_text())
+        refs = {row['fund_code']: row for row in pool['reference_routes']}
+        self.assertEqual(set(refs), {'019861', '160646', '028777'})
+        self.assertEqual(refs['028777']['sector_category_id'], 'industrial_security')
+        self.assertEqual(refs['028777']['observation_kind'], 'forward_only')
+        self.assertEqual(refs['160646']['subdirection'], '科技宽主题')
+        catalog = json.loads(Path('config/fund_watch_catalog_v1.json').read_text())
+        rows = {row['fund_code']: row for row in catalog['classifications']}
+        self.assertFalse({'017894', '012321', '100055'} & set(rows))
+        self.assertEqual(rows['019861']['position_bucket'], '卫星仓')
+        self.assertIn('科创100', rows['019861']['fund_type'])
+
+    def test_satellite_watchlist_is_consolidated_without_erasing_industry_context(self):
         config = json.loads(Path('config/satellite_industry_watchlist_v1.json').read_text())
-        codes = [item['code'] for item in config['industries']]
-        self.assertEqual(len(codes), 31)
-        self.assertEqual(len(set(codes)), 31)
-        self.assertIn('110000', codes)
-        self.assertIn('490000', codes)
-        self.assertIn('330000', codes)
-        agriculture = next(item for item in config['focus_themes'] if item['id'] == 'el_nino_agriculture')
-        self.assertEqual(agriculture['industry_codes'], ['110000'])
-        self.assertEqual(agriculture['local_proxy_funds'], ['016077'])
-        route = next(item for item in config['candidate_routes'] if item['fund_code'] == '016077')
-        self.assertIn('农业产业代理', route['theme'])
-        route_codes = {item['fund_code'] for item in config['candidate_routes']}
-        self.assertTrue({'007300', '014880', '016077', '004069', '007817', '012862', '012321', '003017', '009067', '005063', '001631'} <= route_codes)
+        self.assertEqual(len({r['code'] for r in config['industries']}), 31)
+        routes = config['candidate_routes']
+        codes = {r['fund_code'] for r in routes}
+        self.assertEqual(codes, {'007301','007818','012637','014881','019088','005693','020894','018897','012863','009068','011036',
+                                '012323','021031','017654','022184','016665','014002','019578','013403'})
+        self.assertTrue(all(r['share_class'] == 'C' for r in routes))
+        self.assertEqual(len({r['fund_family_id'] for r in routes}), len(routes))
+        self.assertEqual(sum(r['daily_capacity_threshold_verified'] for r in routes), 6)
+        self.assertEqual(sum(r['observation_tier']=='regional_capacity_pending' for r in routes), 13)
+        self.assertEqual(config['pending_c_share_reviews'], [])
+        robotics = next(t for t in config['focus_themes'] if t['id']=='robotics')
+        self.assertEqual(set(robotics['local_proxy_funds']), {'014881', '020894'})
+        excluded = {r['fund_code'] for r in json.loads(Path('config/satellite_pool_design_v2.json').read_text())['excluded_observation_funds']}
+        self.assertFalse(codes & excluded)
+        self.assertFalse(excluded & {c for i in config['industries'] for c in i.get('proxy_funds',[])})
+        self.assertEqual(next(c['name'] for c in config['sector_categories'] if c['id']=='healthcare'), '医药医疗')
+
+    def test_research_score_survives_expired_channel_but_not_identity_failure(self):
+        from unittest.mock import patch
+        model=Dashboard(Path('.'))
+        result=model.satellite_industries()
+        self.assertTrue(result['research_scoring_enabled'])
+        self.assertEqual(len(result['candidate_routes']),19)
+        self.assertTrue(all(r['signal']['status']=='ready' for r in result['candidate_routes']))
+        self.assertEqual(
+            all(r['advisory_signal_allowed'] for r in result['candidate_routes']),
+            bool(result['satellite_trade_advice_allowed']),
+        )
+        with patch('invest_agent.data.identity.FundIdentityRegistry.check',return_value={
+                'status':'quarantined','reason':'fixture identity incident'}):
+            blocked=model.satellite_industries()
+        self.assertTrue(all(r['signal']['status']=='blocked_identity' for r in blocked['candidate_routes']))
+
+    def test_satellite_signal_confirms_stage2_rebound_after_deep_drawdown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'config').mkdir()
+            (root / 'config/satellite_industry_watchlist_v1.json').write_text(json.dumps({
+                'status': 'research_only_observation',
+                'focus_themes': [],
+                'candidate_routes': [{
+                    'fund_code': '020893',
+                    'fund_name': '景顺长城国证机器人产业ETF联接A',
+                    'theme': '国证机器人',
+                    'evidence_status': 'ready',
+                    'limitation': 'none',
+                }],
+                'industries': [],
+            }))
+            model = Dashboard(root)
+            pts = [
+                {'nav_date': f'2026-09-{i:02d}', 'display_nav': 1.35 - i * 0.015, 'rsi_13': 8.0}
+                for i in range(1, 21)
+            ]
+            pts.append({'nav_date': '2026-09-21', 'display_nav': round(pts[-1]['display_nav'] * 1.045, 4), 'rsi_13': 22.0})
+            with patch.object(model, 'series', return_value=pts):
+                watch = model.satellite_industries()
+            sig = watch['candidate_routes'][0]['signal']
+            self.assertFalse(sig['trailing_profit_lock'])
+            self.assertEqual(sig['stage'], 'stage2_entry_confirmed')
 
     def test_satellite_watchlist_reads_only_published_local_context(self):
         with tempfile.TemporaryDirectory() as tmp:

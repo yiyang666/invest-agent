@@ -2,5 +2,12 @@
   {"strategy_id":"dca_baseline","strategy_version":"1.5.0","label":"631 可执行路由基准","report_path":"data/private/reports/dca-baseline-v1-5-route-pool-candidate-20260825-r2.json"},
   {"strategy_id":"new_money_trend_rs","strategy_version":"1.0.0","label":"趋势与相对强弱主测试","report_path":"data/private/reports/phase-4-trend-rs-primary-s2-3-2026-08-16.json"},
   {"strategy_id":"drawdown_budget_add","strategy_version":"1.0.0","label":"回撤预算加仓主测试","report_path":"data/private/reports/phase-4-drawdown-budget-add-primary-s3-3-2026-08-16.json"},
-  {"strategy_id":"hierarchical_risk_budget_valuation","strategy_version":"0.2.0","label":"分层风险预算 A1","report_path":"data/private/reports/hierarchical-risk-budget-a1-full-20260829-d0.json"}
+  {"strategy_id":"hierarchical_risk_budget_valuation","strategy_version":"0.2.0","label":"分层风险预算 A1","report_path":"data/private/reports/hierarchical-risk-budget-a1-full-20260829-d0.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"0.2.0","label":"6211 历史买入研究 C：卫星目标 5%＋现金 5%","report_path":"data/reports/cashflow_6211_2026_10_12/C.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"1.1.0","label":"6211 v1.1 收敛试运行回测","report_path":"data/reports/cashflow_6211_converged_v1_1.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.0.0","label":"6211 v2.0 收敛试运行回测（11基真实定投＋20基防僵尸）","report_path":"data/reports/cashflow_6211_converged_v2_0.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.1.0","label":"6211 v2.1 稳健精简版（单只7.5%＋二档止盈＋三合一清仓＋黄金回流）","report_path":"data/reports/cashflow_6211_converged_v2_1.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.2.0","label":"6211 v2.2 赔率门控动态规模版（适用10w+资产 · 期初5万储备回测）","report_path":"data/reports/cashflow_6211_converged_v2_2.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.3.0","label":"6211 v2.3 三态耦合动态非核心版（右侧保护＋均线跟踪＋ERP联动12~20%＋左侧预装）","report_path":"data/reports/cashflow_6211_converged_v2_3.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.3.1","label":"6211 v2.3.1 黄金全解耦独立运作版（黄金完全独立＋动态短债10~35%＋ERP三态卫星）","report_path":"data/reports/cashflow_6211_converged_v2_3_1.json"}
 ]}
