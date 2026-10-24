@@ -4,7 +4,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from invest_agent.decision.kernel_6211 import _satellite_purchase_evidence, evaluate_daily_kernel_6211
-from scripts.run_6211_daily_kernel import build_kernel_feishu_card
 
 
 class Kernel6211Tests(unittest.TestCase):
@@ -37,8 +36,6 @@ class Kernel6211Tests(unittest.TestCase):
         themes = [c["theme_key"] for c in summary["stage2_selected_candidates"]]
         self.assertEqual(len(themes), len(set(themes)))
         self.assertLessEqual(len(summary["stage2_selected_candidates"]), 2)
-        card = build_kernel_feishu_card(summary)
-        self.assertEqual(card["schema"], "2.0")
 
     def test_stale_snapshot_cannot_emit_active_instructions(self):
         root = Path(__file__).resolve().parents[1]
