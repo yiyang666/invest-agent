@@ -13,14 +13,17 @@ class CoreDcaServiceTests(unittest.TestCase):
     def test_current_6211_uses_converged_trial_backtest(self):
         root = Path(__file__).resolve().parents[1]
         trial = Dashboard(root).trial_6211()
-        self.assertEqual(trial["version"], "2.3.1")
+        self.assertEqual(trial["version"], "2.3.2")
         self.assertTrue(trial["registered"])
         versions = [item["version"] for item in Dashboard(root).strategies()["items"]
                     if item["strategy_id"] == "cashflow_6211"]
-        self.assertEqual(versions, ["2.3.1", "2.3.0", "2.2.0", "2.1.0", "2.0.0", "1.1.0", "0.2.0"])
+        self.assertEqual(versions, ["2.3.2", "2.3.1", "2.3.0", "2.2.0", "2.1.0", "2.0.0", "1.1.0", "0.2.0"])
+        bound_v232 = Dashboard(root).backtests()[("cashflow_6211", "2.3.2")]
+        self.assertEqual(bound_v232["profile_id"], "v2_3_2_dynamic_coupled")
+        self.assertAlmostEqual(bound_v232["metrics"]["xirr_pct"], 11.115, places=2)
         bound_v231 = Dashboard(root).backtests()[("cashflow_6211", "2.3.1")]
         self.assertEqual(bound_v231["profile_id"], "v2_3_1_dynamic_coupled")
-        self.assertAlmostEqual(bound_v231["metrics"]["xirr_pct"], 11.115, places=2)
+        self.assertAlmostEqual(bound_v231["metrics"]["xirr_pct"], 10.897, places=2)
         bound_v23 = Dashboard(root).backtests()[("cashflow_6211", "2.3.0")]
         self.assertEqual(bound_v23["profile_id"], "v2_3_dynamic_coupled")
         self.assertAlmostEqual(bound_v23["metrics"]["xirr_pct"], 10.856, places=2)

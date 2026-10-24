@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "policy_id": "6211_runtime_2026_10_24_v2_3_1_decoupled_gold",
-  "strategy_version": "2.3.1",
+  "policy_id": "6211_runtime_2026_10_25_v2_3_2_solid_gold_closed_loop",
+  "strategy_version": "2.3.2",
   "wallet_buffer_target_cny": 1200,
   "core_ac_shared_cap": false,
   "satellite_pool_path": "config/satellite_observation_pool_v2.json",
@@ -15,6 +15,7 @@
   "v2_3_ma20_trailing_and_30d_stop": true,
   "v2_3_erp_coupled_non_core_and_stage1_preload": true,
   "v2_3_1_gold_decoupled_from_satellite": true,
+  "v2_3_2_scheme3_solid_gold_and_closed_loop_safeguards": true,
   "automatic_trading_allowed": false,
-  "basis": "用户确认冻结并激活 6211 v2.3.1（黄金彻底解耦独立运作 + 客观右侧趋势保护 + MA20均线跟踪止盈与满30天破位断腕 + 40%非核心仓ERP三态耦合12/15/20%卫星上限与10~35%动态短债 + Stage-1左侧预装弹药），保持advisory_only人工确认执行。"
+  "basis": "用户确认冻结并激活 6211 v2.3.2（方案3黄金7.5%固态中枢彻底脱敏ERP与卫星 + 月末第一顺位现金流优先补金 + 40%非核心ERP耦合12/15/20%卫星上限与10~35%动态短债 + 短债FIFO满30天可用额核算 + 月末扫尾单月去重与25日后静默预装防倒腾闭环），保持advisory_only人工确认执行。"
 }

@@ -9,5 +9,6 @@
   {"strategy_id":"cashflow_6211","strategy_version":"2.1.0","label":"6211 v2.1 稳健精简版（单只7.5%＋二档止盈＋三合一清仓＋黄金回流）","report_path":"data/reports/cashflow_6211_converged_v2_1.json"},
   {"strategy_id":"cashflow_6211","strategy_version":"2.2.0","label":"6211 v2.2 赔率门控动态规模版（适用10w+资产 · 期初5万储备回测）","report_path":"data/reports/cashflow_6211_converged_v2_2.json"},
   {"strategy_id":"cashflow_6211","strategy_version":"2.3.0","label":"6211 v2.3 三态耦合动态非核心版（右侧保护＋均线跟踪＋ERP联动12~20%＋左侧预装）","report_path":"data/reports/cashflow_6211_converged_v2_3.json"},
-  {"strategy_id":"cashflow_6211","strategy_version":"2.3.1","label":"6211 v2.3.1 黄金全解耦独立运作版（黄金完全独立＋动态短债10~35%＋ERP三态卫星）","report_path":"data/reports/cashflow_6211_converged_v2_3_1.json"}
+  {"strategy_id":"cashflow_6211","strategy_version":"2.3.1","label":"6211 v2.3.1 黄金全解耦独立运作版（黄金完全独立＋动态短债10~35%＋ERP三态卫星）","report_path":"data/reports/cashflow_6211_converged_v2_3_1.json"},
+  {"strategy_id":"cashflow_6211","strategy_version":"2.3.2","label":"6211 v2.3.2 方案3闭环版（黄金7.5%固态中枢脱敏ERP＋月末现金流优先＋防倒腾闭环）","report_path":"data/reports/cashflow_6211_converged_v2_3_2.json"}
 ]}

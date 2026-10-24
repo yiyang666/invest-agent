@@ -412,6 +412,7 @@ def evaluate_daily_kernel_6211(
     today = now.date()
     dashboard = Dashboard(root)
     runtime_policy = dashboard.json("config/6211_runtime_policy_v1.json", {})
+    active_version = str(runtime_policy.get("strategy_version") or "2.3.2")
     theme_map = dict(SAT_THEME_MAP)
     pool = dashboard.json("config/satellite_observation_pool_v2.json", {})
     separate_directions = {"020894":"robotics_cni", "014881":"robotics_csi",
@@ -498,7 +499,7 @@ def evaluate_daily_kernel_6211(
     sleeves = {
         "core": {"value_cny": round(core_val, 2), "weight_pct": round(core_val / denom * 100, 2), "target_band": "60.0% 锚定"},
         "bond": {"value_cny": round(bond_val, 2), "weight_pct": round(bond_val / denom * 100, 2), "target_band": "10.0% ~ 35.0%"},
-        "gold": {"value_cny": round(gold_val, 2), "weight_pct": round(gold_val / denom * 100, 2), "target_band": "5.0% ~ 10.0%"},
+        "gold": {"value_cny": round(gold_val, 2), "weight_pct": round(gold_val / denom * 100, 2), "target_band": "5.0% ~ 9.0% (7.5%中枢)"},
         "satellite": {"value_cny": round(sat_val, 2), "weight_pct": round(sat_val / denom * 100, 2), "target_band": "0.0% ~ 20.0% (随ERP浮动)"},
     }
 
@@ -537,6 +538,7 @@ def evaluate_daily_kernel_6211(
         stage1_pit_count=len(stage1_pit_routes),
         month_sat_buys_used=len(month_sat_triggered_codes),
         is_post_sweep_window=(today.day >= 25),
+        strategy_version=active_version,
     )
 
     is_month_end_window = 25 <= today.day <= 28
@@ -759,6 +761,7 @@ def evaluate_daily_kernel_6211(
                 month_sat_buys_used=len(month_sat_triggered_codes),
                 sniper_score=c["score"],
                 channel_daily_cap_cny=c["channel_daily_cap_cny"],
+                strategy_version=active_version,
             )
             desired_per_fund.append(
                 min(cand_regime["effective_tranche_cny"], max(0.0, single_sat_cap_cny - c["held_val_cny"]))
@@ -970,7 +973,7 @@ def evaluate_daily_kernel_6211(
         else:
             warnings.append({"code": "fund_identity_blocked", "message": f"{instruction['fund_code']}：{identity['reason']}；本项建议已阻断。"})
     instructions = checked_instructions
-    active_version = str(runtime_policy.get("strategy_version") or "2.3.1")
+    active_version = str(runtime_policy.get("strategy_version") or "2.3.2")
     summary = {
         "satellite_scoring": {"enabled": sat_data.get("research_scoring_enabled", False),
             "revision": sat_data.get("scoring_revision"),

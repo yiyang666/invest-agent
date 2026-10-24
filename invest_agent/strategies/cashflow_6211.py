@@ -865,8 +865,9 @@ def evaluate_v23_dynamic_non_core_regime(
     sniper_score: float = 0.0,
     channel_daily_cap_cny: float = 1000.0,
     is_post_sweep_window: bool = False,
+    strategy_version: str = "2.3.2",
 ) -> dict:
-    """v2.3.1 Scheme 3 (Solid 7.5% Gold Center + ERP-Coupled Satellite/Bond & Closed-Loop Pre-load):
+    """v2.3.2 Scheme 3 (Solid 7.5% Gold Center + ERP-Coupled Satellite/Bond & Closed-Loop Pre-load):
 
     1) ERP-Linked Satellite Cap & Single-Position Cap:
        - Expensive / Low-Odds (ERP <= 5.25%): Sat total cap = 12.0%, single cap = 6.0%
@@ -913,14 +914,26 @@ def evaluate_v23_dynamic_non_core_regime(
         sat_single_cap_pct = 7.5
         extra_sweep_ammo_cny = 1300.0 if stage1_pit_count >= 2 else 600.0
 
-    # v2.3.1 Scheme 3 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
-    # completely independent of A-share ERP and satellite allocations.
-    if gold_rsi_13 >= 75.0 or not gold_above_ma200:
-        target_gold_pct = 5.0
-        gold_regime_label = "防守底仓态 (目标 5.0%)"
+    if strategy_version == "2.3.1":
+        # v2.3.1 Historical Gold: decoupled from satellite, but still jumped to 10% under low ERP
+        if gold_rsi_13 >= 75.0 or not gold_above_ma200:
+            target_gold_pct = 5.0
+            gold_regime_label = "防守底仓态 (目标 5.0%)"
+        elif gold_above_ma200 and (gold_rsi_13 <= 55.0 or erp_regime == "low_odds_equity_expensive"):
+            target_gold_pct = 10.0
+            gold_regime_label = "上升趋势吸筹/避险态 (目标 10.0%)"
+        else:
+            target_gold_pct = 7.5
+            gold_regime_label = "趋势持有态 (目标 7.5%)"
     else:
-        target_gold_pct = 7.5
-        gold_regime_label = "固态中枢持有态 (目标 7.5%)"
+        # v2.3.2 Scheme 3 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
+        # completely independent of A-share ERP and satellite allocations.
+        if gold_rsi_13 >= 75.0 or not gold_above_ma200:
+            target_gold_pct = 5.0
+            gold_regime_label = "防守底仓态 (目标 5.0%)"
+        else:
+            target_gold_pct = 7.5
+            gold_regime_label = "固态中枢持有态 (目标 7.5%)"
 
     bond_floor_pct = 10.0
     bond_ceiling_pct = round(max(bond_floor_pct, 40.0 - target_gold_pct - sat_weight_pct), 2)
@@ -992,6 +1005,7 @@ def evaluate_v23_dynamic_non_core_regime(
         "should_preload_ammo": should_preload_ammo,
         "recommended_preload_redeem_cny": recommended_preload_redeem_cny,
         "redeemable_bond_above_floor_cny": redeemable_bond_above_floor_cny,
+        "strategy_version": strategy_version,
     }
 
 

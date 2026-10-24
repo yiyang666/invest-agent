@@ -379,13 +379,13 @@
       "mode": "research_only",
       "spec": {
         "path": "strategies/specs/cashflow_6211_v2_3_1.json",
-        "sha256": "cea52e9fb17bf33eed63d6dac16067cbe226e5791dc631d93bd647883c50dce1"
+        "sha256": "09f4037a956ca8026d3f41e577c0aec2e6c53a1f2f35d7f3ff3c8122f3676e82"
       },
       "evidence": {
         "status": "converged_v2_3_1_decoupled_gold_manual_trial_backtest",
         "disposition": "display_current_trial_with_human_broker_execution_only",
         "primary_report_path": "strategies/proposals/cashflow_6211_converged_v2_3_1_review.md",
-        "primary_report_sha256": "a425cf37f0e72ea9749112bbbe7bb0202d7352c5c9be1525c3d4e93ccc2afdf1",
+        "primary_report_sha256": "f0bb0748cdbd9d48965221560a323ef6402536dd680d9c9582e64d267225a018",
         "historical_visibility": "historical_visibility_assumed",
         "prospective_oos": "less_than_12_months",
         "manual_operation": "user_executes_broker_trades_after_review"
@@ -394,6 +394,39 @@
         "data_quality": "historical_research_only",
         "backtest": "five_way_v2_3_1_decoupled_gold_19_c_pool_comparison_complete",
         "risk": "erp_coupled_sat_12_15_20_bond_10_35_gold_independent_stage1_ammo_preload_active",
+        "production_approved": false,
+        "execution_enabled": false
+      },
+      "decision_permissions": {
+        "include_as_research_evidence": true,
+        "advisory_signal_allowed": true,
+        "target_allocation_authority": false,
+        "order_intent_generation_allowed": false
+      }
+    },
+    {
+      "strategy_id": "cashflow_6211",
+      "strategy_version": "2.3.2",
+      "role": "research_candidate",
+      "lifecycle_status": "implemented",
+      "mode": "research_only",
+      "spec": {
+        "path": "strategies/specs/cashflow_6211_v2_3_2.json",
+        "sha256": "02e63e167d2431bbd25d70cbeacb6f0b715f2e6b1f617ddf0ed4395d017f6599"
+      },
+      "evidence": {
+        "status": "converged_v2_3_2_solid_gold_closed_loop_manual_trial_backtest",
+        "disposition": "display_current_trial_with_human_broker_execution_only",
+        "primary_report_path": "strategies/proposals/cashflow_6211_converged_v2_3_2_review.md",
+        "primary_report_sha256": "d296027f2a5adf7117e02186461a6a23b9c9d7a6113a8e956e9102cd9615399a",
+        "historical_visibility": "historical_visibility_assumed",
+        "prospective_oos": "less_than_12_months",
+        "manual_operation": "user_executes_broker_trades_after_review"
+      },
+      "gates": {
+        "data_quality": "historical_research_only",
+        "backtest": "six_way_v2_3_2_solid_gold_closed_loop_19_c_pool_comparison_complete",
+        "risk": "scheme3_gold_solid_7p5_month_end_cashflow_priority_fifo_30d_bond_safeguards_active",
         "production_approved": false,
         "execution_enabled": false
       },

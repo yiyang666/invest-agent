@@ -603,11 +603,12 @@ class Ledger:
             for r in wl.get("candidate_routes", []):
                 ms = (r.get("channel") or {}).get("maximum_single_purchase_cny")
                 watchlist_caps[r["fund_code"]] = D(str(ms)) if ms else D("100000")
-        enable_mod2 = variant in {"v2_3_mod1_mod2_entry_exit", "v2_3_static_20_bond", "v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled"}
+        enable_mod2 = variant in {"v2_3_mod1_mod2_entry_exit", "v2_3_static_20_bond", "v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
         enable_static_20 = variant == "v2_3_static_20_bond"
-        enable_dynamic_coupled = variant in {"v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled"}
-        is_v231_scheme3 = variant == "v2_3_1_dynamic_coupled"
-        decouple_gold_from_sat = is_v231_scheme3
+        enable_dynamic_coupled = variant in {"v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
+        is_v231_or_v232 = variant in {"v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
+        is_v232_scheme3 = variant == "v2_3_2_dynamic_coupled"
+        decouple_gold_from_sat = is_v231_or_v232
         self.route_daily_caps = {
             c: (
                 D(1000)
@@ -752,7 +753,7 @@ class Ledger:
                     self.request_bond_funding(min(desired, room), available, when)
 
             # --- STAGE-1 PROACTIVE AMMO PRE-LOAD (Module 3 T+2 Bridge) ---
-            preload_window_ok = (when.day < 25 and not self.month_swept) if is_v231_scheme3 else True
+            preload_window_ok = (when.day < 25 and not self.month_swept) if is_v232_scheme3 else True
             if enable_dynamic_coupled and preload_window_ok and len(self.month_codes) < 2 and stage1_pit_count >= 2:
                 sat_room = max(ZERO, total * sat_total_cap_pct - satval)
                 if sat_room >= 500:
@@ -785,7 +786,7 @@ class Ledger:
                 self.month_swept = True
                 gst = self.inputs.stats("000216", when, self.publication_extra)
                 gold_target = D(".05")
-                if is_v231_scheme3:
+                if is_v232_scheme3:
                     # Scheme 3: Pure 7.5% solid center when in uptrend (>= MA200) and not overheated (< 75); completely independent of ERP and satellite weight
                     if gst and gst["cur"] >= gst["ma200"] and gst["rsi"] < 75:
                         gold_target = D(".075")
@@ -796,7 +797,7 @@ class Ledger:
                 if gst and gst["rsi"] >= 75 and vals["000216"] > total * D(".09"):
                     self.submit_sell("000216", max(ZERO, vals["000216"] - total * D(".075")), when, "gold_overheat")
                 available = max(ZERO, self.cash - self.reserve(when))
-                if is_v231_scheme3:
+                if is_v232_scheme3:
                     gold_buy = min(available * D(".60"), D(1200), max(ZERO, total * gold_target - vals["000216"]))
                 else:
                     gold_buy = min(available * D(".30"), D(550), max(ZERO, total * gold_target - vals["000216"]))
@@ -822,7 +823,7 @@ class Ledger:
                     bond_buy = min(sweepable, bond_room)
                     if bond_buy >= 100:
                         self.submit_buy("006932", bond_buy, when, "bond_sweep")
-                    elif not is_v231_scheme3 and (erp is not None and erp >= 5.80 and stage1_pit_count >= 2) and available < extra_ammo_keep:
+                    elif not is_v232_scheme3 and (erp is not None and erp >= 5.80 and stage1_pit_count >= 2) and available < extra_ammo_keep:
                         bond_surplus = max(ZERO, vals.get("006932", ZERO) - total * bond_target_pct)
                         reload_amt = min(bond_surplus, extra_ammo_keep - available)
                         if reload_amt >= 300:

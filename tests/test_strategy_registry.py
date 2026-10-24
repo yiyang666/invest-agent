@@ -32,7 +32,7 @@ class StrategyRegistryTests(unittest.TestCase):
         index = validate_strategy_registry(self.registry, workspace_root=ROOT)
 
         self.assertEqual(self.registry["schema_version"], 3)
-        self.assertEqual(len(index), 11)
+        self.assertEqual(len(index), 12)
         self.assertIn(("dca_baseline", "1.5.0"), index)
         self.assertIn(("sleeve_drawdown_recovery", "1.0.0"), index)
         self.assertIn(("cashflow_6211", "0.2.0"), index)
@@ -42,6 +42,7 @@ class StrategyRegistryTests(unittest.TestCase):
         self.assertIn(("cashflow_6211", "2.2.0"), index)
         self.assertIn(("cashflow_6211", "2.3.0"), index)
         self.assertIn(("cashflow_6211", "2.3.1"), index)
+        self.assertIn(("cashflow_6211", "2.3.2"), index)
         trial = index[("cashflow_6211", "0.2.0")]
         self.assertEqual(trial["role"], "research_candidate")
         self.assertFalse(trial["decision_permissions"]["advisory_signal_allowed"])

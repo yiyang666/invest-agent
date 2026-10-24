@@ -31,7 +31,7 @@ class Kernel6211Tests(unittest.TestCase):
     def test_kernel_evaluates_real_workspace_and_deduplicates_themes(self):
         root = Path(__file__).resolve().parents[1]
         summary = evaluate_daily_kernel_6211(root, persist=False)
-        self.assertEqual(summary["kernel_version"], "cashflow_6211@2.3.1")
+        self.assertEqual(summary["kernel_version"], "cashflow_6211@2.3.2")
         self.assertIn("account", summary)
         self.assertIn("dca_schedule", summary)
         self.assertIn("sleeves", summary)

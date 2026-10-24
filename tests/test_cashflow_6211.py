@@ -631,7 +631,7 @@ class Cashflow6211Tests(unittest.TestCase):
         self.assertEqual(reg_exp["effective_bond_target_pct"], 29.5)
         self.assertFalse(reg_exp["should_preload_ammo"])
 
-        # 4) v2.3.1 Scheme 3 Decoupled Gold: Gold target is 100% invariant to both satellite weight and ERP
+        # 4) v2.3.2 Scheme 3 Decoupled Gold: Gold target is 100% invariant to both satellite weight and ERP
         for test_erp in (5.00, 5.50, 6.20):
             for test_sat_val in (0.0, 10000.0):
                 reg_decoupled = evaluate_v23_dynamic_non_core_regime(
@@ -648,8 +648,28 @@ class Cashflow6211Tests(unittest.TestCase):
                     month_sat_buys_used=1,
                     sniper_score=68.0,
                     channel_daily_cap_cny=1000.0,
+                    strategy_version="2.3.2",
                 )
                 self.assertEqual(reg_decoupled["target_gold_pct"], 7.5)
+
+        # 4b) v2.3.1 Historical Comparison: Gold was coupled to low ERP (jumped to 10.0%)
+        reg_v231_exp = evaluate_v23_dynamic_non_core_regime(
+            total_assets_cny=70000.0,
+            erp_pct=5.10,
+            gold_rsi_13=60.0,
+            gold_above_ma200=True,
+            current_satellite_value_cny=2000.0,
+            current_bond_value_cny=12000.0,
+            matured_free_bond_cny=12000.0,
+            discretionary_wallet_cny=1500.0,
+            wallet_buffer_target_cny=1200.0,
+            stage1_pit_count=0,
+            month_sat_buys_used=1,
+            sniper_score=68.0,
+            channel_daily_cap_cny=1000.0,
+            strategy_version="2.3.1",
+        )
+        self.assertEqual(reg_v231_exp["target_gold_pct"], 10.0)
 
         # 5) Post-sweep window (day >= 25) suppresses Stage-1 ammo preload to prevent ping-pong bond redemptions
         reg_post_sweep = evaluate_v23_dynamic_non_core_regime(

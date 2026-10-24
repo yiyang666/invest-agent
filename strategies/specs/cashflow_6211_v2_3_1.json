@@ -5,7 +5,7 @@
   "strategy_version": "2.3.1",
   "status": "implemented",
   "mode": "research_only",
-  "purpose": "6211 v2.3.1 黄金全解耦固态中枢（方案3）与三态动态防御版：在 2.3.0 基础上，彻底解除黄金对卫星仓位和 A 股 ERP 的全部跨资产依赖。黄金仓位 100% 仅由自身 200 日趋势（MA200）与 RSI13 独立决断：趋势向上且未过热（RSI13 < 75）时恒定锚定 7.5% 战略中枢，月末闲置结余第一顺位优先补齐黄金缺口（上限 60% / ¥1,200，不赎短债补金）；破位或过热（RSI13 >= 75）时降至 5.0% 防守底仓，超 9.0% 且 RSI13 >= 75 时收割回流短债（1.5% 滞回死区防振荡）。短债（10%～35%）按 FIFO 精确核算满 30 天免赎费可用额，且 Stage-1 预装弹药在月末归集窗口（25日及之后）自动静默，实现非核心系统严密闭环。",
+  "purpose": "6211 v2.3.1 黄金全解耦独立运作与三态动态防御版：在 2.3.0 基础上，彻底剔除黄金对卫星仓位的非理性被动让步（删除当卫星>=12%时黄金强制压低至5%的跨资产干预规则）。黄金仓位（5%～10%）100% 仅由自身 200 日趋势（MA200）与超买超卖指标（RSI13）独立决断，由短债仓位（10%～35%）单向独立承担全部非核心资金吸收与供血；其余核心 60% 锁定定投、1,200 元资金垫、客观右侧趋势保护（模块1）、MA20 跟踪止盈与 30 天破位断腕（模块2）以及 Stage-1 左侧预装弹药桥接保持不变。",
   "inputs": {
     "comparison_benchmark": "dca_baseline@1.5.0",
     "capital": {
@@ -45,9 +45,7 @@
         "minimum_stage1_pit_routes": 2,
         "target_tactical_ammo_cny_max": 2500,
         "short_bond_hard_floor_pct": 10.0,
-        "minimum_holding_days_for_zero_fee_redeem": 30,
-        "fifo_maturity_accounting": true,
-        "pause_from_month_end_sweep_day": 25
+        "minimum_holding_days_for_zero_fee_redeem": 30
       },
       "month_end_sweep_extra_ammo_by_regime_cny": {
         "high_odds_or_active_pits": 1300,
@@ -56,20 +54,13 @@
       }
     },
     "gold_regime": {
-      "mode": "scheme3_solid_center_rebalance",
       "decoupled_from_satellite": true,
-      "decoupled_from_equity_erp": true,
       "floor_pct": 5,
       "midpoint_pct": 7.5,
-      "ceiling_pct": 9.0,
+      "ceiling_pct": 10,
       "overbought_rsi_min": 75,
+      "dip_accumulate_rsi_max": 55,
       "trend_ma_days": 200,
-      "monthly_accumulation": {
-        "priority_over_bond_sweep": true,
-        "max_idle_cash_share": 0.60,
-        "monthly_buy_cap_cny": 1200,
-        "forbid_bond_redemption_for_gold": true
-      },
       "overheat_harvest": {
         "trigger_weight_pct_above": 9.0,
         "trigger_rsi13_min": 75.0,
@@ -182,7 +173,7 @@
   ],
   "backtest_scenarios": {
     "report_path": "data/reports/cashflow_6211_converged_v2_3_1.json",
-    "runner": "scripts/export_v2_3_1_dynamic_6211.py",
+    "runner": "scripts/export_v2_3_dynamic_6211.py",
     "selected_variant": "v2_3_1_dynamic_coupled",
     "comparison_variants": 5,
     "research_window": "2024-01-02/2026-09-30"
