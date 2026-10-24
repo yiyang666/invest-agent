@@ -28,13 +28,24 @@ class StrategyRegistryTests(unittest.TestCase):
             (ROOT / "strategies/registry.json").read_text(encoding="utf-8")
         )
 
-    def test_registry_has_four_exact_safe_entries_and_one_target_authority(self) -> None:
+    def test_registry_has_six_safe_entries_and_one_target_authority(self) -> None:
         index = validate_strategy_registry(self.registry, workspace_root=ROOT)
 
         self.assertEqual(self.registry["schema_version"], 3)
-        self.assertEqual(len(index), 4)
+        self.assertEqual(len(index), 11)
         self.assertIn(("dca_baseline", "1.5.0"), index)
         self.assertIn(("sleeve_drawdown_recovery", "1.0.0"), index)
+        self.assertIn(("cashflow_6211", "0.2.0"), index)
+        self.assertIn(("cashflow_6211", "1.1.0"), index)
+        self.assertIn(("cashflow_6211", "2.0.0"), index)
+        self.assertIn(("cashflow_6211", "2.1.0"), index)
+        self.assertIn(("cashflow_6211", "2.2.0"), index)
+        self.assertIn(("cashflow_6211", "2.3.0"), index)
+        self.assertIn(("cashflow_6211", "2.3.1"), index)
+        trial = index[("cashflow_6211", "0.2.0")]
+        self.assertEqual(trial["role"], "research_candidate")
+        self.assertFalse(trial["decision_permissions"]["advisory_signal_allowed"])
+        self.assertFalse(trial["gates"]["execution_enabled"])
         self.assertEqual(
             sum(
                 item["decision_permissions"]["target_allocation_authority"]
@@ -64,6 +75,7 @@ class StrategyRegistryTests(unittest.TestCase):
         )
 
     def test_registered_current_signal_enters_advisory_input_only(self) -> None:
+        self.registry["as_of"] = "2026-08-25T23:59:59+08:00"
         result = build_decision_input(
             self.registry,
             workspace_root=ROOT,
@@ -78,6 +90,7 @@ class StrategyRegistryTests(unittest.TestCase):
         self.assertFalse(result["execution"]["real_trading_enabled"])
 
     def test_unregistered_expired_and_risk_vetoed_signals_are_rejected(self) -> None:
+        self.registry["as_of"] = "2026-08-25T23:59:59+08:00"
         unregistered = _signal("unknown_strategy", "1.0.0")
         expired = _signal()
         expired["valid_until"] = "2026-08-24T23:59:59+08:00"

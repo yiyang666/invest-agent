@@ -11,7 +11,7 @@
       "sha256": "d38d176f6afc8e0e63285b6e4d56199fdd9cc9d8ba0c78b7eb2a15db869f9947"
     },
     "strategy_registry": {
-      "path": "strategies/registry.json",
+      "path": "strategies/registries/registry_2026_08_25.json",
       "sha256": "32ede141b37af45ca336a7c9b94e092ef4fef8fba815d7b0c9c7e0406418d48a"
     },
     "oos_protocol": {

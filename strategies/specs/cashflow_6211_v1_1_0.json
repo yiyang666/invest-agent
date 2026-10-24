@@ -1,0 +1,93 @@
+{
+  "$schema": "../../schemas/strategy_spec.schema.json",
+  "schema_version": 1,
+  "strategy_id": "cashflow_6211",
+  "strategy_version": "1.1.0",
+  "status": "implemented",
+  "mode": "research_only",
+  "purpose": "6211 收敛试运行：渠道固定核心定投与钱包缓冲、低位增配、卫星轮动及防御归集分轨管理；交易由用户手动执行。",
+  "inputs": {
+    "comparison_benchmark": "dca_baseline@1.5.0",
+    "capital": {
+      "monthly_core_research_assumption_cny": 3000,
+      "monthly_discretionary_max_cny": 2000,
+      "wallet_buffer_target_cny": 1200,
+      "actual_budget_source": "read_only_channel_record_and_user_confirmed_available_cash"
+    },
+    "data": "validated_local_nav_and_archived_market_observations"
+  },
+  "rules": {
+    "target_total_pct": {
+      "core": 60,
+      "bond_base": 20,
+      "bond_band": [15, 35],
+      "gold_base": 5,
+      "gold_band": [5, 10],
+      "satellite_max": 15,
+      "satellite_band": [0, 15]
+    },
+    "core_pct": {"sp500": 15, "csi300": 10, "us_growth": 15, "sp100": 5, "ftse100": 5, "dividend": 10},
+    "core_dca": "user_managed_in_broker_do_not_change_daily_plan",
+    "wallet": "retain_1200_cny_buffer_and_sweep_excess_at_month_end",
+    "gold_regime": {
+      "floor_pct": 5,
+      "midpoint_pct": 7.5,
+      "ceiling_pct": 10,
+      "overbought_rsi_min": 75,
+      "dip_accumulate_rsi_max": 55,
+      "trend_ma_days": 200,
+      "yield_to_satellite_when_satellite_pct_at_least": 10
+    },
+    "satellite_entry": {
+      "trough_window_days": 60,
+      "minimum_drawdown_pct": 15,
+      "trough_rsi_max": 35,
+      "minimum_rebound_pct": 3,
+      "tranche_weight_pct": 7.5,
+      "maximum_portfolio_weight_pct": 15,
+      "at_most_two_ranked_candidates": true
+    },
+    "satellite_profit_review": {
+      "normal_runup_pct": 18,
+      "normal_rsi_min": 70,
+      "normal_holding_days_min": 30,
+      "extreme_runup_pct": 25,
+      "extreme_rsi_min": 75,
+      "extreme_holding_days_min": 7,
+      "candidate_redeem_fraction": 0.5
+    },
+    "core_deep_value_review": {
+      "csi300_erp_min_pct": 6.15,
+      "csi300_60d_drawdown_min_pct": 7.5,
+      "csi300_trough_rsi_max": 36,
+      "us_sp500_60d_drawdown_min_pct": 9.5,
+      "us_sp500_trough_rsi_max": 34,
+      "rebound_band_pct": [2, 8],
+      "market_cooldown_days": 60,
+      "candidate_amount_cny": 1000
+    },
+    "execution": {"automatic_trading_allowed": false, "human_broker_action_only": true}
+  },
+  "prohibitions": [
+    "generate_or_submit_real_orders",
+    "infer_available_cash_from_fixed_monthly_research_assumption",
+    "treat_historical_fee_fallback_as_current_channel_rule",
+    "use_future_nav_for_a_live_signal"
+  ],
+  "backtest_scenarios": {
+    "report_path": "data/reports/cashflow_6211_converged_v1_1.json",
+    "runner": "scripts/export_converged_6211.py",
+    "selected_variant": "converged_v1_1",
+    "comparison_variants": 5,
+    "research_window": "2024-01-01/2026-09-30"
+  },
+  "required_outputs": ["xirr", "maximum_drawdown", "final_value", "fees", "comparison_variants", "method_limits"],
+  "acceptance_tests": ["result_reproducible_from_local_store", "no_trade_api_calls", "report_identity_matches_registered_version"],
+  "known_blockers": [
+    "historical_channel_calendar_and_fees_simplified",
+    "redemption_proceeds_and_confirmation_simplified",
+    "actual_broker_core_dca_not_replayed",
+    "profit_lock_not_isolated_as_its_own_ablation",
+    "portfolio_stress_gate_not_revalidated_for_v1_1"
+  ]
+}

@@ -6,11 +6,11 @@
   "source_configs": {
     "monthly_decision": {
       "path": "config/monthly_decision_pack_v1.json",
-      "sha256": "1365e324bbf638f2f1cd9622c0471494e5c754c83591364e4553278241195f6d"
+      "sha256": "03ac8cc155a83733f8dac824b42a44e710b3e753a0f65dd39868be7634b5807a"
     },
     "research_report": {
       "path": "config/research_report_v1.json",
-      "sha256": "c6e98c575bb94a598130cd06bfb1b7666ab3dc67d5d989bc6ebac380a326abc0"
+      "sha256": "e3e79e120d1783fbd0b1bf76e3c000b79289db9b4fff9ac10a9a3019430d4e1d"
     },
     "research_explanation": {
       "path": "config/research_explanation_acceptance_v1.json",

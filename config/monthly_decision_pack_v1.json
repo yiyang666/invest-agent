@@ -10,7 +10,7 @@
   "nav_field": "accumulated_nav",
   "database_path": "data/private/invest_agent.sqlite3",
   "snapshot_path": "data/private/portfolio_snapshots/thsfund-20260825T082452+0800.json",
-  "registry_path": "strategies/registry.json",
+  "registry_path": "strategies/registries/registry_2026_08_25.json",
   "monthly_contribution_preview_cny": "3000",
   "quality_limits": {
     "maximum_snapshot_age_calendar_days": 1,

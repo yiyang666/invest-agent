@@ -1,0 +1,573 @@
+{
+  "$schema": "../../../schemas/strategy_spec.schema.json",
+  "schema_version": 1,
+  "strategy_id": "cashflow_6211",
+  "strategy_version": "2.1.1-research.3",
+  "status": "frozen",
+  "registration": "isolated_research_not_in_active_strategy_catalog",
+  "mode": "research_only",
+  "purpose": "同资本对照：两组初始资金均2000元，仅常设资金垫目标1200/2000不同",
+  "inputs": {
+    "comparison_benchmark": "dca_baseline@1.5.0",
+    "capital": {
+      "monthly_total_cashflow_cny": 5000,
+      "initial_and_ongoing_wallet_buffer_cny": 2000,
+      "monthly_core_research_assumption_cny": 3000,
+      "monthly_discretionary_max_cny": 2000,
+      "wallet_buffer_target_cny": 2000,
+      "actual_budget_source": "read_only_channel_record_and_user_confirmed_available_cash"
+    },
+    "core_dca_schedule_source": "data/private/web_core_dca.sqlite3@locked_11_funds",
+    "satellite_universe_source": "embedded frozen pool; references excluded",
+    "data": "validated_local_nav_and_archived_market_observations"
+  },
+  "rules": {
+    "target_total_pct": {
+      "core": 60,
+      "bond_base": 20,
+      "bond_band": [
+        15,
+        35
+      ],
+      "gold_base": 5,
+      "gold_band": [
+        5,
+        10
+      ],
+      "satellite_max": 15,
+      "satellite_band": [
+        0,
+        15
+      ]
+    },
+    "core_pct": {
+      "sp500": 15,
+      "csi300": 10,
+      "us_growth": 15,
+      "sp100": 5,
+      "ftse100": 5,
+      "dividend": 10
+    },
+    "core_dca": {
+      "mode": "locked_11_fund_daily_weekly_monthly_schedule",
+      "daily_8_funds_10cny_each": [
+        "017641",
+        "019305",
+        "096001",
+        "008401",
+        "019441",
+        "016452",
+        "019172",
+        "539003"
+      ],
+      "weekly_thursday_funds": {
+        "110020": 150,
+        "519981": 100
+      },
+      "monthly_first_trading_day_funds": {
+        "009051": 300
+      }
+    },
+    "wallet": "case_specific_wallet_buffer_target_1200_or_2000_and_sweep_excess_at_month_end",
+    "gold_regime": {
+      "floor_pct": 5,
+      "midpoint_pct": 7.5,
+      "ceiling_pct": 10,
+      "overbought_rsi_min": 75,
+      "dip_accumulate_rsi_max": 55,
+      "trend_ma_days": 200,
+      "yield_to_satellite_when_satellite_pct_at_least": 10,
+      "overheat_harvest": {
+        "trigger_weight_pct_above": 9.0,
+        "trigger_rsi13_min": 75.0,
+        "target_weight_after_harvest_pct": 7.5,
+        "minimum_holding_days": 30,
+        "proceeds_destination": "short_bond_006932"
+      }
+    },
+    "satellite_entry": {
+      "candidate_pool_size": 19,
+      "trough_window_days": 60,
+      "minimum_drawdown_pct": 15,
+      "trough_rsi_max": 35,
+      "minimum_rebound_pct": 3,
+      "dynamic_rebound_by_csi300_erp": {
+        "enabled": true,
+        "high_odds_erp_threshold_pct": 5.8,
+        "high_odds_rebound_pct": 2.0,
+        "low_odds_erp_threshold_pct": 5.25,
+        "low_odds_rebound_pct": 4.0,
+        "neutral_or_missing_rebound_pct": 3.0
+      },
+      "single_fund_cap_pct": 7.5,
+      "maximum_portfolio_weight_pct": 15,
+      "at_most_two_ranked_candidates_per_month": true,
+      "at_most_one_buy_per_fund_per_month": true,
+      "anti_zombie_gate": {
+        "minimum_200d_annualized_volatility_pct": 28,
+        "minimum_200d_return_pct": -15,
+        "forbid_adding_when_position_pct_at_least_5_and_below_ma20": true
+      },
+      "same_theme_deduplication": "fine_direction_not_major_sector",
+      "sniper_score_weights": {
+        "drawdown_depth": 0.25,
+        "rsi_exhaustion": 0.2,
+        "right_side_recovery": 0.15,
+        "elasticity_vol200": 0.25,
+        "relative_strength_ret200": 0.15
+      }
+    },
+    "satellite_profit_and_exit_lifecycle": {
+      "normal_runup_pct": 18,
+      "normal_rsi_min": 70,
+      "normal_holding_days_min": 30,
+      "extreme_runup_pct": 25,
+      "extreme_rsi_min": 75,
+      "extreme_holding_days_min": 7,
+      "candidate_redeem_fraction": 0.5,
+      "three_in_one_exit": {
+        "tail_cleanup_below_cny": 150,
+        "post_harvest_ma20_breakdown_pullback_min_pct": 5.0,
+        "month_end_zombie_regime_invalidation_exit": true
+      }
+    },
+    "core_deep_value_review": {
+      "csi300_erp_min_pct": 6.15,
+      "csi300_60d_drawdown_min_pct": 7.5,
+      "csi300_trough_rsi_max": 36,
+      "us_sp500_60d_drawdown_min_pct": 9.5,
+      "us_sp500_trough_rsi_max": 34,
+      "rebound_band_pct": [
+        2,
+        8
+      ],
+      "market_cooldown_days": 60,
+      "candidate_amount_cny": 1000
+    },
+    "execution": {
+      "automatic_trading_allowed": false,
+      "human_broker_action_only": true
+    }
+  },
+  "prohibitions": [
+    "generate_or_submit_real_orders",
+    "infer_available_cash_from_fixed_monthly_research_assumption",
+    "treat_historical_fee_fallback_as_current_channel_rule",
+    "use_future_nav_for_a_live_signal",
+    "use_legacy_6_fund_000043_proxy_core_in_backtests"
+  ],
+  "backtest_scenarios": {
+    "runner": "scripts/run_6211_buffer_research.py",
+    "output_root": "data/private/research/6211_buffer_matched_capital_v2_1_1"
+  },
+  "required_outputs": [
+    "xirr",
+    "maximum_drawdown",
+    "final_value",
+    "fees",
+    "comparison_variants",
+    "method_limits"
+  ],
+  "acceptance_tests": [
+    "result_reproducible_from_local_store",
+    "no_trade_api_calls",
+    "report_identity_matches_registered_version"
+  ],
+  "known_blockers": [
+    "historical_visibility_assumed",
+    "fees_capacity_counterfactual",
+    "QDII_timing_assumed",
+    "prospective_missing",
+    "active_QDII_overlap_not_verified",
+    "baseline_replayed_in_same_ledger_policy_not_bit_identical_old_engine",
+    "008401_096001_acc_minus_unit_unexplained_change_2024_03_21"
+  ],
+  "research_gate": "research_ready_counterfactual_execution",
+  "frozen_on": "2026-10-23",
+  "hypothesis": "同资本对照：两组初始资金均2000元，仅常设资金垫目标1200/2000不同",
+  "pool_snapshot": {
+    "as_of": "2026-10-22T23:01:20+08:00",
+    "routes": [
+      {
+        "fund_code": "007301",
+        "fund_name": "国联安中证全指半导体产品与设备ETF联接C",
+        "group_id": "semiconductor",
+        "region": "中国A股",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "007300",
+        "share_class": "C",
+        "tracking_benchmark": "中证全指半导体产品与设备指数收益率*95%+银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "007818",
+        "fund_name": "国泰中证全指通信设备ETF联接C",
+        "group_id": "telecom",
+        "region": "中国A股",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "007817",
+        "share_class": "C",
+        "tracking_benchmark": "中证全指通信设备指数收益率*95%+银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "012637",
+        "fund_name": "国泰中证全指软件ETF联接C",
+        "group_id": "software",
+        "region": "中国A股",
+        "risk_cluster": "technology_software",
+        "fund_family_id": "012636",
+        "share_class": "C",
+        "tracking_benchmark": "中证全指软件指数收益率*95%+银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "014881",
+        "fund_name": "天弘中证机器人ETF发起联接C",
+        "group_id": "robotics",
+        "region": "中国A股",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "014880",
+        "share_class": "C",
+        "tracking_benchmark": "中证机器人指数收益率*95%＋银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "020894",
+        "fund_name": "景顺长城国证机器人产业ETF联接C",
+        "group_id": "robotics",
+        "region": "中国A股",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "020893",
+        "share_class": "C",
+        "tracking_benchmark": "国证机器人产业指数收益率*95%+人民币活期存款税后利率*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "019088",
+        "fund_name": "工银中证稀有金属主题ETF发起式联接C",
+        "group_id": "rare_metals",
+        "region": "中国A股",
+        "risk_cluster": "strategic_metals",
+        "fund_family_id": "019087",
+        "share_class": "C",
+        "tracking_benchmark": "中证稀有金属主题指数收益率*95%+银行人民币活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "011036",
+        "fund_name": "嘉实中证稀土产业ETF联接C",
+        "group_id": "rare_metals",
+        "region": "中国A股",
+        "risk_cluster": "strategic_metals",
+        "fund_family_id": "011035",
+        "share_class": "C",
+        "tracking_benchmark": "中证稀土产业指数收益率*95%＋银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "005693",
+        "fund_name": "广发中证军工ETF联接C",
+        "group_id": "defense",
+        "region": "中国A股",
+        "risk_cluster": "industrial_security",
+        "fund_family_id": "003017",
+        "share_class": "C",
+        "tracking_benchmark": "95%*中证军工指数收益率+5%*银行活期存款利率(税后)",
+        "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "012323",
+        "fund_name": "华宝医疗ETF联接C",
+        "group_id": "cn_medical",
+        "region": "中国A股",
+        "risk_cluster": "healthcare",
+        "fund_family_id": "162412",
+        "share_class": "C",
+        "tracking_benchmark": "中证医疗指数收益率*95%+同期银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T190530-c2cf977d7200",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "021031",
+        "fund_name": "汇添富国证港股通创新药ETF发起式联接C",
+        "group_id": "hk_innovative_drug",
+        "region": "中国香港/港股通",
+        "risk_cluster": "healthcare",
+        "fund_family_id": "021030",
+        "share_class": "C",
+        "tracking_benchmark": "国证港股通创新药指数收益率(经估值汇率调整后)*95%+银行人民币活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T190530-c2cf977d7200",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "017654",
+        "fund_name": "创金合信全球芯片产业股票发起(QDII)C",
+        "group_id": "global_semiconductor",
+        "region": "全球（可含中国）",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "017654",
+        "share_class": "C",
+        "tracking_benchmark": "中证全球半导体产业指数收益率*85%+中债总指数收益率*15%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "主动股票"
+        ],
+        "vehicle_kind": "主动股票QDII"
+      },
+      {
+        "fund_code": "022184",
+        "fund_name": "富国全球科技互联网股票(QDII)C",
+        "group_id": "global_internet",
+        "region": "全球授权／中国互联网偏重",
+        "risk_cluster": "technology_software",
+        "fund_family_id": "100055",
+        "share_class": "C",
+        "tracking_benchmark": "中证海外中国互联网指数(美元)收益率*55%+纳斯达克100指数(NASDAQ 100 Index)收益率*30%+中证互联网指数收益率*5%+中债-国债总全价(1-3年)指数收益率*10%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "主动股票"
+        ],
+        "vehicle_kind": "主动股票QDII"
+      },
+      {
+        "fund_code": "016665",
+        "fund_name": "天弘全球高端制造混合(QDII)C",
+        "group_id": "global_manufacturing",
+        "region": "全球授权／中外混合",
+        "risk_cluster": "advanced_manufacturing",
+        "fund_family_id": "016665",
+        "share_class": "C",
+        "tracking_benchmark": "中证高端装备制造指数收益率*40%+标普Kensho先进制造业指数(使用估值汇率折算)收益率*40%+中证全债指数收益率*20%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "主动混合"
+        ],
+        "vehicle_kind": "主动混合QDII"
+      },
+      {
+        "fund_code": "014002",
+        "fund_name": "浦银全球智能科技(QDII)C",
+        "group_id": "global_smart_technology",
+        "region": "全球（实际地域依定期报告）",
+        "risk_cluster": "technology_software",
+        "fund_family_id": "014002",
+        "share_class": "C",
+        "tracking_benchmark": "MSCI All Country World Index(MSCI ACWI指数)总收益",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "主动股票"
+        ],
+        "vehicle_kind": "主动股票QDII"
+      },
+      {
+        "fund_code": "019578",
+        "fund_name": "摩根全球天然资源混合(QDII)C",
+        "group_id": "global_natural_resources",
+        "region": "全球海外资源企业",
+        "risk_cluster": "global_resources",
+        "fund_family_id": "019578",
+        "share_class": "C",
+        "tracking_benchmark": "标普全球矿产及能源指数(S&P Global Mining & EnergyIndex)收益率",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215613-e5560bbd754d",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "主动混合"
+        ],
+        "vehicle_kind": "主动混合QDII"
+      },
+      {
+        "fund_code": "013403",
+        "fund_name": "华夏恒生科技ETF发起式联接(QDII)C",
+        "group_id": "hk_technology",
+        "region": "中国香港（非全球分散）",
+        "risk_cluster": "technology_software",
+        "fund_family_id": "013403",
+        "share_class": "C",
+        "tracking_benchmark": "人民币汇率调整的恒生科技指数收益率*95%＋人民币活期存款税后利率*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T215613-e5560bbd754d",
+        "minimum_daily_capacity_cny": "1000",
+        "tags": [
+          "QDII",
+          "非LOF",
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "018897",
+        "fund_name": "易方达中证消费电子主题ETF联接发起式C",
+        "group_id": "consumer_electronics",
+        "region": "中国A股",
+        "risk_cluster": "technology_hardware",
+        "fund_family_id": "018896",
+        "share_class": "C",
+        "tracking_benchmark": "中证消费电子主题指数收益率*95%+活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "012863",
+        "fund_name": "汇添富中证电池主题ETF发起式联接C",
+        "group_id": "new_energy",
+        "region": "中国A股",
+        "risk_cluster": "new_energy",
+        "fund_family_id": "012862",
+        "share_class": "C",
+        "tracking_benchmark": "中证电池主题指数收益率*95%+银行人民币活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      },
+      {
+        "fund_code": "009068",
+        "fund_name": "国泰中证新能源汽车ETF联接C",
+        "group_id": "new_energy",
+        "region": "中国A股",
+        "risk_cluster": "new_energy",
+        "fund_family_id": "009067",
+        "share_class": "C",
+        "tracking_benchmark": "中证新能源汽车指数收益率*95%+银行活期存款利率(税后)*5%",
+        "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+        "minimum_daily_capacity_cny": null,
+        "tags": [
+          "ETF联接"
+        ],
+        "vehicle_kind": "ETF联接"
+      }
+    ]
+  },
+  "execution_assumptions": {
+    "authority": "counterfactual_not_historical_channel_fact",
+    "signal_lag_sessions": {
+      "domestic": 1,
+      "qdii": 2
+    },
+    "confirmation_lag_sessions": {
+      "domestic": 1,
+      "qdii": 2
+    },
+    "redemption_arrival_lag_sessions": {
+      "domestic": 2,
+      "qdii": 7
+    },
+    "dividend_arrival_lag_sessions": 3,
+    "maximum_signal_age_calendar_days": 7,
+    "history_return_observations_required": 200,
+    "cash_annual_yield": "0",
+    "minimum_satellite_order_cny": "100",
+    "default_research_satellite_daily_capacity_cny": "1000",
+    "unknown_regional_capacity": "assume_1000_only_for_research",
+    "fees": "frozen_current_tiers_counterfactual; purchase=amount*rate/(1+rate); ongoing_fees_in_NAV",
+    "valuation": "last_published_unit_NAV_with_mark_age; no_preinception_or_synthetic_NAV",
+    "dividends": "explicit_archived_cash_events_only",
+    "core_schedule": "locked11; A/C independently purchasable; user_confirmed_and_local_confirmed_trade_evidence",
+    "benchmark": "authoritative_631_v1.5_weights_priority_shared_cap_FIFO_5_15_25_from_v11_replayed_in_same_new_ledger; not identical to old engine outputs",
+    "drawdown": "ordered_peak_to_later_trough_not_unordered_max_min",
+    "core_ac_shared_cap": false
+  },
+  "research_protocol": {
+    "experiment": "wallet_buffer_comparison",
+    "primary_period": [
+      "2024-01-01",
+      "2026-09-30"
+    ],
+    "monthly_contribution_cny": 5000,
+    "satellite_pool": "all_19_no_regional_comparisons",
+    "baseline_input_bundle": "data/private/research/6211_pool_v2_1_1/20261022T233712-5892dcf407",
+    "cases": [
+      {
+        "case_id": "buffer_1200",
+        "initial_buffer_cny": 2000,
+        "wallet_buffer_target_cny": 1200
+      },
+      {
+        "case_id": "buffer_2000",
+        "initial_buffer_cny": 2000,
+        "wallet_buffer_target_cny": 2000
+      }
+    ],
+    "only_changed_variables": [
+      "wallet_buffer_target_cny"
+    ],
+    "comparison": "matched_initial_capital_2000_wallet_target_1200_vs_2000",
+    "historical_baseline_result_must_reproduce": false,
+    "deterministic_replay": true,
+    "automatic_promotion": false,
+    "superseded_sensitivity": "strict_core_shared_caps",
+    "out_of_sample": false
+  },
+  "core_ac_evidence": {
+    "path": "data/private/6211-core-independent-ac-evidence-2026-10-23.json",
+    "sha256": "b3f33abbbc3adf8d21b87e04c09954ce89e1848324ddf1d241be1c3baa9156bb"
+  }
+}
