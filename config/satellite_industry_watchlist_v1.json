@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "watchlist_id": "satellite_industry_observation_v1",
-  "status": "research_only_observation",
-  "scope": "china_a_share_primary_industries_full_31",
-  "selection_policy": "Full 31 Shenwan Level-1 industry crowding panel mapped to 16 actionable off-exchange index fund routes; fund routes and strategy eligibility require separate review.",
+  "status": "verified_channel_observation_only",
+  "scope": "global_sector_assets_with_a_share_regional_subpool",
+  "selection_policy": "全球行业优先，同时保留有区别的区域、产业链和指数风格方向。同一行业允许多条并列观察路线；国证与中证机器人均保留。仅同一基金A/C去重，每基金一种份额，优先C类；不能仅凭行业相同、潜在重叠或历史较短删除不同指数。精简须有逐标的证据，行业总暴露在后续组合层控制。全球/港股6条路线当轮日容量≥1000元已核验，其余区域路线额度待确认；仅观察，不按近期涨幅选基。",
   "source": {
     "provider_id": "guchacha_mcp",
     "tool": "get_industry_crowding",
@@ -15,113 +15,2278 @@
   },
   "focus_themes": [
     {
-      "id": "ai_hardware", "name": "AI 硬件与算力芯片", "industry_codes": ["270000", "730000"],
-      "local_proxy_funds": ["007300", "007817"], "proxy_scope": "007300 覆盖半导体芯片与设备，007817 补齐光模块与通信算力基础设施",
-      "route_status": "existing_research_proxy"
+      "id": "semiconductor",
+      "name": "半导体",
+      "industry_codes": [
+        "270000"
+      ],
+      "local_proxy_funds": [
+        "007301"
+      ],
+      "proxy_scope": "半导体产品与设备产业链；不等于全部AI算力",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "ai_software", "name": "AI 软件与计算机应用", "industry_codes": ["710000", "720000"],
-      "local_proxy_funds": ["012636", "160646", "100055"], "proxy_scope": "012636 覆盖国内全指软件，160646/100055 覆盖港股与海外科技互联网巨头",
-      "route_status": "existing_research_proxy"
+      "id": "telecom",
+      "name": "通信设备",
+      "industry_codes": [
+        "730000"
+      ],
+      "local_proxy_funds": [
+        "007818"
+      ],
+      "proxy_scope": "通信设备行业，包含算力通信相关暴露；不等于纯光模块",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "robotics", "name": "机器人", "industry_codes": ["640000", "270000"],
-      "local_proxy_funds": ["014880"], "proxy_scope": "中证机器人指数覆盖自动化与机器人产业链，不等于纯人形机器人",
-      "route_status": "existing_research_proxy"
+      "id": "software",
+      "name": "软件",
+      "industry_codes": [
+        "710000"
+      ],
+      "local_proxy_funds": [
+        "012637"
+      ],
+      "proxy_scope": "全指软件行业；不额外加入错配事故中的云计算增强基金",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "physical_ai", "name": "物理 AI / 具身智能", "industry_codes": ["640000", "270000", "710000"],
-      "local_proxy_funds": ["014880", "019861"], "proxy_scope": "机器人与科创100硬科技共用部分风险暴露，不作为两份独立分散仓位",
-      "route_status": "partial_proxy_only"
+      "id": "robotics",
+      "name": "机器人",
+      "industry_codes": [
+        "640000",
+        "270000"
+      ],
+      "local_proxy_funds": [
+        "014881",
+        "020894"
+      ],
+      "proxy_scope": "国证机器人产业与中证机器人两条不同指数路线并列观察，选股范围和权重需分别比较；不因同属机器人而互相替代，也不预设其相关性。",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "space_computing", "name": "军工航天与太空算力", "industry_codes": ["650000", "730000", "270000"],
-      "local_proxy_funds": ["003017"], "proxy_scope": "003017 覆盖国防军工与航空航天产业链；028777 卫星产业刚成立仅作前瞻观察",
-      "route_status": "candidate_proxy_added"
+      "id": "rare_metals",
+      "name": "稀有金属与稀土",
+      "industry_codes": [
+        "240000"
+      ],
+      "local_proxy_funds": [
+        "019088",
+        "011036"
+      ],
+      "proxy_scope": "稀有金属较宽、稀土为细分产业链，保留两个观察方向；共同归资源金属大类，组合层再评估重叠。",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "el_nino_agriculture", "name": "厄尔尼诺相关农业", "industry_codes": ["110000"],
-      "local_proxy_funds": ["016077"], "proxy_scope": "016077跟踪中证农业主题，近三年本基金净值已归档；它是农业产业代理，不等于厄尔尼诺或粮价敞口",
-      "route_status": "research_proxy_data_only"
+      "id": "defense",
+      "name": "国防军工",
+      "industry_codes": [
+        "650000"
+      ],
+      "local_proxy_funds": [
+        "005693"
+      ],
+      "proxy_scope": "国防军工行业代理，不冒充纯商业航天、卫星或太空算力",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "securities_fintech", "name": "券商与资本市场贝塔", "industry_codes": ["490000"],
-      "local_proxy_funds": ["004069"], "proxy_scope": "对应库内 399975 证券公司指数（当前PE分位2.35%、PB分位6.46%、拥挤度25.38%）",
-      "route_status": "candidate_proxy_added"
+      "id": "cn_medical",
+      "name": "国内医疗",
+      "industry_codes": [
+        "370000"
+      ],
+      "local_proxy_funds": [
+        "012323"
+      ],
+      "proxy_scope": "中证医疗指数，覆盖医疗服务与器械等；不等于全医药或纯创新药",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "new_energy_ev", "name": "新能源电池与智能电车", "industry_codes": ["630000", "280000"],
-      "local_proxy_funds": ["012862", "009067"], "proxy_scope": "结合碳酸锂价格与汽车产销宏观序列，覆盖动力电池、储能与智能电车",
-      "route_status": "candidate_proxy_added"
+      "id": "hk_innovative_drug",
+      "name": "港股创新药",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "021031"
+      ],
+      "proxy_scope": "国证港股通创新药指数；与A股医疗分开观察，共同归入医药医疗大类；港股通非QDII，人民币申购仍有港股及汇率风险",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "strategic_metals", "name": "稀土与战略稀有金属", "industry_codes": ["240000"],
-      "local_proxy_funds": ["011035", "019087"], "proxy_scope": "覆盖稀土及锂钴钨钼等战略小金属（有色20周动量分位仅7.56%）",
-      "route_status": "existing_research_proxy"
+      "id": "global_semiconductor",
+      "name": "全球芯片",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "017654"
+      ],
+      "proxy_scope": "全球芯片产业主动股票QDII，以全球半导体指数为比较基准，并非被动ETF；与A股半导体共享行业风险",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "healthcare_biotech", "name": "医疗器械与创新生物科技", "industry_codes": ["370000"],
-      "local_proxy_funds": ["012321", "017894"], "proxy_scope": "012321 覆盖国内医疗器械与服务，017894 覆盖纳斯达克生物科技",
-      "route_status": "existing_research_proxy"
+      "id": "global_internet",
+      "name": "全球科技互联网（中国互联网偏重）",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "022184"
+      ],
+      "proxy_scope": "主动股票QDII，基准含55%海外中国互联网、30%纳指100、5%境内互联网及10%债券；不是纯海外科技指数，不与核心纳指重复声称分散",
+      "route_status": "verified_channel_observation_only"
     },
     {
-      "id": "appliances_consumption", "name": "家电出海与必选消费龙头", "industry_codes": ["330000", "340000"],
-      "local_proxy_funds": ["005063", "001631"], "proxy_scope": "结合茅台批价与消费复苏，当前家电拥挤度27.21%、食品饮料32.56%",
-      "route_status": "candidate_proxy_added"
+      "id": "global_manufacturing",
+      "name": "全球高端制造",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "016665"
+      ],
+      "proxy_scope": "主动混合QDII，基准为40%中国高端装备、40%标普先进制造、20%债券；不是纯境外制造ETF，与机器人、芯片存在重叠",
+      "route_status": "verified_channel_observation_only"
+    },
+    {
+      "id": "global_smart_technology",
+      "name": "全球智能科技",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "014002"
+      ],
+      "proxy_scope": "主动科技股票QDII，以MSCI ACWI作基准，不是跟踪全球AI指数的ETF；与芯片、核心纳指共享科技风险",
+      "route_status": "verified_channel_observation_only"
+    },
+    {
+      "id": "global_natural_resources",
+      "name": "全球天然资源股票",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "019578"
+      ],
+      "proxy_scope": "主动混合QDII，天然资源企业股票涉及能源、基本金属及贵金属；不是黄金现货或商品期货基金，不替代防御黄金",
+      "route_status": "verified_channel_observation_only"
+    },
+    {
+      "id": "hk_technology",
+      "name": "恒生科技",
+      "industry_codes": [],
+      "local_proxy_funds": [
+        "013403"
+      ],
+      "proxy_scope": "恒生科技ETF联接QDII，作为港股科技区域路线，不冒充全球科技；与中国互联网和港股创新药共同检查港股暴露",
+      "route_status": "verified_channel_observation_only"
+    },
+    {
+      "id": "consumer_electronics",
+      "name": "消费电子",
+      "industry_codes": [
+        "270000"
+      ],
+      "local_proxy_funds": [
+        "018897"
+      ],
+      "proxy_scope": "消费电子主题；与半导体共用科技硬件风险簇",
+      "route_status": "verified_channel_observation_only"
+    },
+    {
+      "id": "new_energy",
+      "name": "新能源电池与汽车",
+      "industry_codes": [
+        "630000",
+        "280000"
+      ],
+      "local_proxy_funds": [
+        "012863",
+        "009068"
+      ],
+      "proxy_scope": "电池与新能源汽车对应不同产业链范围，允许并列观察；同属新能源风险簇不等于同一资产。",
+      "route_status": "verified_channel_observation_only"
     }
   ],
   "candidate_routes": [
-    {"fund_code": "007300", "fund_name": "国联安中证全指半导体产品与设备ETF联接A", "theme": "AI硬件与半导体芯片", "evidence_status": "本地净值1775日；当前RSI13=0.0处于第1阶段超卖坑", "limitation": "不覆盖全部光模块或服务器；当前渠道规则待刷新"},
-    {"fund_code": "014880", "fund_name": "天弘中证机器人ETF发起联接A", "theme": "机器人/物理AI的部分代理", "evidence_status": "本地净值790日；当前RSI13=2.2处于第1阶段超卖坑", "limitation": "机器人与物理AI不能算两份独立分散；当前渠道规则待刷新"},
-    {"fund_code": "019861", "fund_name": "鹏华上证科创100ETF联接A", "theme": "科创硬科技弹性宽基", "evidence_status": "本地净值695日；当前RSI13=0.0处于第1阶段超卖坑", "limitation": "与半导体/医药存在部分持仓重叠"},
-    {"fund_code": "011035", "fund_name": "嘉实中证稀土产业ETF联接A", "theme": "稀土战略金属代理", "evidence_status": "本地净值756日；当前RSI13=8.7处于第1阶段超卖坑", "limitation": "强周期资源波动大，需严格执行止盈"},
-    {"fund_code": "019087", "fund_name": "工银中证稀有金属主题ETF发起式联接A", "theme": "稀有金属与锂矿资源代理", "evidence_status": "本地净值699日；已恢复日常增量同步", "limitation": "与稀土同属有色金属周期暴露"},
-    {"fund_code": "160646", "fund_name": "鹏华中证沪港深科技龙头指数(LOF)A", "theme": "跨市场A+H科技龙头", "evidence_status": "本地净值1178日；当前RSI13=9.2处于第1阶段超卖坑", "limitation": "含港股科技权重，受离岸流动性影响"},
-    {"fund_code": "100055", "fund_name": "富国全球科技互联网股票(QDII)A", "theme": "全球与港美科技互联网", "evidence_status": "本地净值3691日；单日限额1000元；当前RSI13=5.6", "limitation": "主动QDII受外汇额度及T+2确认约束"},
-    {"fund_code": "012636", "fund_name": "国泰中证全指软件ETF联接A", "theme": "AI软件与计算机应用", "evidence_status": "本地净值756日；计算机综合拥挤度25.71%", "limitation": "业绩弹性高但估值波动剧烈"},
-    {"fund_code": "016077", "fund_name": "华夏中证农业主题ETF发起式联接A", "theme": "农业产业代理（猪周期与粮食）", "evidence_status": "本地净值729日；2026-10-16爱基金只读预检", "limitation": "不直接跟踪厄尔尼诺、特定作物或粮价"},
-    {"fund_code": "017894", "fund_name": "汇添富纳斯达克生物科技ETF发起式联接(QDII)人民币A", "theme": "全球生物科技与创新药", "evidence_status": "本地净值868日；单日限额100元", "limitation": "受美股生科利率敏感度与QDII限额约束"},
-    {"fund_code": "004069", "fund_name": "南方中证全指证券公司ETF联接A", "theme": "券商与资本市场高贝塔代理", "evidence_status": "新增纳入同步；对应399975指数PE分位2.35%、PB分位6.46%", "limitation": "首轮3年净值回填与爱基金只读规则预检待执行"},
-    {"fund_code": "007817", "fund_name": "国泰中证全指通信设备ETF联接A", "theme": "AI算力光模块与通信设备", "evidence_status": "新增纳入同步；补齐007300之外的算力基础设施", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "012862", "fund_name": "汇添富中证电池主题ETF发起式联接A", "theme": "新能源动力电池与储能", "evidence_status": "新增纳入同步；对应申万电力设备630000", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "012321", "fund_name": "华宝中证医疗ETF联接A", "theme": "国内医疗器械与医疗服务", "evidence_status": "新增纳入同步；对应申万医药生物370000", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "003017", "fund_name": "广发中证军工ETF联接A", "theme": "国防军工与商业航天成熟代理", "evidence_status": "新增纳入同步；对应申万国防军工650000（动量分位8.96%）", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "009067", "fund_name": "华夏中证新能源汽车ETF发起式联接A", "theme": "智能电车与汽车产业链", "evidence_status": "新增纳入同步；对应申万汽车280000（拥挤度38.10%）", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "005063", "fund_name": "广发中证全指家用电器ETF联接A", "theme": "家电龙头与出海代理", "evidence_status": "新增纳入同步；对应申万家用电器330000（拥挤度27.21%）", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "001631", "fund_name": "天弘中证食品饮料ETF联接A", "theme": "食品饮料与白酒消费代理", "evidence_status": "新增纳入同步；对应申万食品饮料340000（拥挤度32.56%）", "limitation": "首轮3年净值回填与渠道预检待执行"},
-    {"fund_code": "028777", "fund_name": "招商中证卫星产业ETF发起式联接A", "theme": "卫星产业前瞻观察", "evidence_status": "管理人产品身份已核对；仅前瞻观察", "limitation": "2026-09-29才成立，无足够历史净值；不等于太空算力"}
+    {
+      "fund_code": "007301",
+      "fund_name": "国联安中证全指半导体产品与设备ETF联接C",
+      "theme": "半导体",
+      "group_id": "semiconductor",
+      "region": "中国A股",
+      "risk_cluster": "technology_hardware",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "007300",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证全指半导体产品与设备指数收益率*95%+银行活期存款利率(税后)*5%",
+      "management_company": "国联安基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "半导体产品与设备产业链；不等于全部AI算力；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "国联安半导体ETF联接C",
+      "channel": {
+        "fund_code": "007301",
+        "fund_name": "国联安半导体ETF联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "c23cec932431a89f26972d695bd02909bf596980692d8d3c8673bc533259f1df",
+        "fee_rule": {
+          "fund_code": "007301",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.25%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:30+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "007818",
+      "fund_name": "国泰中证全指通信设备ETF联接C",
+      "theme": "通信设备",
+      "group_id": "telecom",
+      "region": "中国A股",
+      "risk_cluster": "technology_hardware",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "007817",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证全指通信设备指数收益率*95%+银行活期存款利率(税后)*5%",
+      "management_company": "国泰基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "通信设备行业，包含算力通信相关暴露；不等于纯光模块；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "国泰中证全指通信设备ETF联接基金C",
+      "channel": {
+        "fund_code": "007818",
+        "fund_name": "国泰中证全指通信设备ETF联接基金C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "5e1fa2d008ef173285f883733b8ddcd64dd867f51b6e3aee95d852c6365d2505",
+        "fee_rule": {
+          "fund_code": "007818",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.10%",
+              "rate": 0.001,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:30+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "012637",
+      "fund_name": "国泰中证全指软件ETF联接C",
+      "theme": "软件",
+      "group_id": "software",
+      "region": "中国A股",
+      "risk_cluster": "technology_software",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "012636",
+      "sector_category_id": "technology_software",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证全指软件指数收益率*95%+银行活期存款利率(税后)*5%",
+      "management_company": "国泰基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "全指软件行业；不额外加入错配事故中的云计算增强基金；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "国泰中证全指软件ETF联接指数C",
+      "channel": {
+        "fund_code": "012637",
+        "fund_name": "国泰中证全指软件ETF联接指数C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "a67e044766eba4b0075d81d26b3db635cd04ef44dc7f2cf5a2f103b615b3d627",
+        "fee_rule": {
+          "fund_code": "012637",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.10%",
+              "rate": 0.001,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:32+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "014881",
+      "fund_name": "天弘中证机器人ETF发起联接C",
+      "theme": "机器人",
+      "group_id": "robotics",
+      "region": "中国A股",
+      "risk_cluster": "technology_hardware",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "014880",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证机器人指数收益率*95%＋银行活期存款利率(税后)*5%",
+      "management_company": "天弘基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "国证机器人产业与中证机器人两条不同指数路线并列观察，选股范围和权重需分别比较；不因同属机器人而互相替代，也不预设其相关性。；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "天弘中证机器人ETF发起联接指数C",
+      "channel": {
+        "fund_code": "014881",
+        "fund_name": "天弘中证机器人ETF发起联接指数C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "b305f94f3cf25cfe44d5d071b16f7f5b215bd583c810fdba4929e60d5d993676",
+        "fee_rule": {
+          "fund_code": "014881",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.20%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:35+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "020894",
+      "fund_name": "景顺长城国证机器人产业ETF联接C",
+      "theme": "机器人",
+      "group_id": "robotics",
+      "region": "中国A股",
+      "risk_cluster": "technology_hardware",
+      "route_role": "alternative_index",
+      "share_class": "C",
+      "fund_family_id": "020893",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "国证机器人产业指数收益率*95%+人民币活期存款税后利率*5%",
+      "management_company": "景顺长城基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "国证机器人产业与中证机器人两条不同指数路线并列观察，选股范围和权重需分别比较；不因同属机器人而互相替代，也不预设其相关性。；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "景顺长城国证机器人产业ETF联接C",
+      "channel": {
+        "fund_code": "020894",
+        "fund_name": "景顺长城国证机器人产业ETF联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "cc275a23a8076e2796c0e4d419b90e81c2f3d91307a307cfcd6c2b5a80992faa",
+        "fee_rule": {
+          "fund_code": "020894",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.20%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:34+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "019088",
+      "fund_name": "工银中证稀有金属主题ETF发起式联接C",
+      "theme": "稀有金属与稀土",
+      "group_id": "rare_metals",
+      "region": "中国A股",
+      "risk_cluster": "strategic_metals",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "019087",
+      "sector_category_id": "strategic_metals",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证稀有金属主题指数收益率*95%+银行人民币活期存款利率(税后)*5%",
+      "management_company": "工银瑞信基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "稀有金属较宽、稀土为细分产业链，保留两个观察方向；共同归资源金属大类，组合层再评估重叠。；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+      "channel_identity_name": "工银中证稀有金属主题ETF发起式联接C",
+      "channel": {
+        "fund_code": "019088",
+        "fund_name": "工银中证稀有金属主题ETF发起式联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "38b83c3865b0f5deac5af9b92847ad36035d3d5d7b44aaaa7ec0a254aca6455f",
+        "fee_rule": {
+          "fund_code": "019088",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.45%",
+          "custodian_fee_rate_display": "0.07%",
+          "sales_service_fee_rate_display": "0.10%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:32:22+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "011036",
+      "fund_name": "嘉实中证稀土产业ETF联接C",
+      "theme": "稀有金属与稀土",
+      "group_id": "rare_metals",
+      "region": "中国A股",
+      "risk_cluster": "strategic_metals",
+      "route_role": "alternative_index",
+      "share_class": "C",
+      "fund_family_id": "011035",
+      "sector_category_id": "strategic_metals",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证稀土产业指数收益率*95%＋银行活期存款利率(税后)*5%",
+      "management_company": "嘉实基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "稀有金属较宽、稀土为细分产业链，保留两个观察方向；共同归资源金属大类，组合层再评估重叠。；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+      "channel_identity_name": "嘉实中证稀土产业ETF联接C",
+      "channel": {
+        "fund_code": "011036",
+        "fund_name": "嘉实中证稀土产业ETF联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "147d1496bd947b9125e2bfad7f85ee18cddbd7f673c87aa4f679ffa3a9739e6d",
+        "fee_rule": {
+          "fund_code": "011036",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.10%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:32:24+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "005693",
+      "fund_name": "广发中证军工ETF联接C",
+      "theme": "国防军工",
+      "group_id": "defense",
+      "region": "中国A股",
+      "risk_cluster": "industrial_security",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "003017",
+      "sector_category_id": "industrial_security",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "95%*中证军工指数收益率+5%*银行活期存款利率(税后)",
+      "management_company": "广发基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "国防军工行业代理，不冒充纯商业航天、卫星或太空算力；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+      "channel_identity_name": "广发中证军工ETF联接C类",
+      "channel": {
+        "fund_code": "005693",
+        "fund_name": "广发中证军工ETF联接C类",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "cfffe895659d3c942d39ad437268bbd83fe398527c58b4caf225fcfeb98dce0c",
+        "fee_rule": {
+          "fund_code": "005693",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.20%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:32:25+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "012323",
+      "fund_name": "华宝医疗ETF联接C",
+      "theme": "国内医疗",
+      "group_id": "cn_medical",
+      "region": "中国A股",
+      "risk_cluster": "healthcare",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "162412",
+      "sector_category_id": "healthcare",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证医疗指数收益率*95%+同期银行活期存款利率(税后)*5%",
+      "management_company": "华宝基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "中证医疗指数，覆盖医疗服务与器械等；不等于全医药或纯创新药；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T190530-c2cf977d7200",
+      "channel_identity_name": "华宝医疗ETF联接C",
+      "channel": {
+        "fund_code": "012323",
+        "fund_name": "华宝医疗ETF联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "46affa376373cd2514c575cef411f09086055aa796b16315a08ff08f12a98340",
+        "fee_rule": {
+          "fund_code": "012323",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.20%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T19:05:43+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "021031",
+      "fund_name": "汇添富国证港股通创新药ETF发起式联接C",
+      "theme": "港股创新药",
+      "group_id": "hk_innovative_drug",
+      "region": "中国香港/港股通",
+      "risk_cluster": "healthcare",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "021030",
+      "sector_category_id": "healthcare",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "国证港股通创新药指数收益率(经估值汇率调整后)*95%+银行人民币活期存款利率(税后)*5%",
+      "management_company": "汇添富基金管理股份有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "国证港股通创新药指数；与A股医疗分开观察，共同归入医药医疗大类；港股通非QDII，人民币申购仍有港股及汇率风险；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T190530-c2cf977d7200",
+      "channel_identity_name": "汇添富国证港股通创新药ETF发起式联接C",
+      "channel": {
+        "fund_code": "021031",
+        "fund_name": "汇添富国证港股通创新药ETF发起式联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "ebe935fe6f5cf1d7bd2f7554440e04ee14cd0be8a7c9d60c36a448f98ba19258",
+        "fee_rule": {
+          "fund_code": "021031",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.20%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+2日"
+        },
+        "observed_at": "2026-10-22T19:05:45+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "017654",
+      "fund_name": "创金合信全球芯片产业股票发起(QDII)C",
+      "theme": "全球芯片",
+      "group_id": "global_semiconductor",
+      "region": "全球（可含中国）",
+      "risk_cluster": "technology_hardware",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "017654",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证全球半导体产业指数收益率*85%+中债总指数收益率*15%",
+      "management_company": "创金合信基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "主动股票"
+      ],
+      "vehicle_kind": "主动股票QDII",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "全球芯片产业主动股票QDII，以全球半导体指数为比较基准，并非被动ETF；与A股半导体共享行业风险；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+      "channel_identity_name": "创金合信全球芯片产业股票发起（QDII）C",
+      "channel": {
+        "fund_code": "017654",
+        "fund_name": "创金合信全球芯片产业股票发起（QDII）C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "100000.00",
+        "observed_remaining_daily_capacity_cny": "100000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-27",
+        "init_response_sha256": "a3ffe858d51c5bf987c89c7965dd58cf496ec4db6adba1af907a767756853da0",
+        "fee_rule": {
+          "fund_code": "017654",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "1.20%",
+          "custodian_fee_rate_display": "0.20%",
+          "sales_service_fee_rate_display": "0.50%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+2日",
+          "sell_confirm_timing": "T+2日",
+          "sell_arrival_timing": "T+7日"
+        },
+        "observed_at": "2026-10-22T21:52:04+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "022184",
+      "fund_name": "富国全球科技互联网股票(QDII)C",
+      "theme": "全球科技互联网（中国互联网偏重）",
+      "group_id": "global_internet",
+      "region": "全球授权／中国互联网偏重",
+      "risk_cluster": "technology_software",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "100055",
+      "sector_category_id": "technology_software",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证海外中国互联网指数(美元)收益率*55%+纳斯达克100指数(NASDAQ 100 Index)收益率*30%+中证互联网指数收益率*5%+中债-国债总全价(1-3年)指数收益率*10%",
+      "management_company": "富国基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "主动股票"
+      ],
+      "vehicle_kind": "主动股票QDII",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "主动股票QDII，基准含55%海外中国互联网、30%纳指100、5%境内互联网及10%债券；不是纯海外科技指数，不与核心纳指重复声称分散；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+      "channel_identity_name": "富国全球科技互联网股票（QDII）C",
+      "channel": {
+        "fund_code": "022184",
+        "fund_name": "富国全球科技互联网股票（QDII）C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "10000.00",
+        "observed_remaining_daily_capacity_cny": "10000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-27",
+        "init_response_sha256": "5170e8a0c7293dd8aee05d8a4ba393313f7464ad2d83d210b2de124a9a5ca6cd",
+        "fee_rule": {
+          "fund_code": "022184",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "1.20%",
+          "custodian_fee_rate_display": "0.20%",
+          "sales_service_fee_rate_display": "0.40%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+2日",
+          "sell_confirm_timing": "T+2日",
+          "sell_arrival_timing": "T+7日"
+        },
+        "observed_at": "2026-10-22T21:52:05+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "016665",
+      "fund_name": "天弘全球高端制造混合(QDII)C",
+      "theme": "全球高端制造",
+      "group_id": "global_manufacturing",
+      "region": "全球授权／中外混合",
+      "risk_cluster": "advanced_manufacturing",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "016665",
+      "sector_category_id": "advanced_manufacturing",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证高端装备制造指数收益率*40%+标普Kensho先进制造业指数(使用估值汇率折算)收益率*40%+中证全债指数收益率*20%",
+      "management_company": "天弘基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "主动混合"
+      ],
+      "vehicle_kind": "主动混合QDII",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "主动混合QDII，基准为40%中国高端装备、40%标普先进制造、20%债券；不是纯境外制造ETF，与机器人、芯片存在重叠；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+      "channel_identity_name": "天弘全球高端制造混合（QDII）C",
+      "channel": {
+        "fund_code": "016665",
+        "fund_name": "天弘全球高端制造混合（QDII）C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "1.00",
+        "minimum_additional_purchase_cny": "1.00",
+        "maximum_single_purchase_cny": "1000.00",
+        "observed_remaining_daily_capacity_cny": "1000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-27",
+        "init_response_sha256": "5fb4a88d93f82338e37a679da96b64f369fd9d0412abf7fa8328999ef4ca357a",
+        "fee_rule": {
+          "fund_code": "016665",
+          "minimum_purchase_cny": "1",
+          "channel_fund_type": "混合型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "1.20%",
+          "custodian_fee_rate_display": "0.20%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+2日",
+          "sell_confirm_timing": "T+2日",
+          "sell_arrival_timing": "T+5日"
+        },
+        "observed_at": "2026-10-22T21:52:07+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "014002",
+      "fund_name": "浦银全球智能科技(QDII)C",
+      "theme": "全球智能科技",
+      "group_id": "global_smart_technology",
+      "region": "全球（实际地域依定期报告）",
+      "risk_cluster": "technology_software",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "014002",
+      "sector_category_id": "technology_software",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "MSCI All Country World Index(MSCI ACWI指数)总收益",
+      "management_company": "浦银基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "主动股票"
+      ],
+      "vehicle_kind": "主动股票QDII",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "主动科技股票QDII，以MSCI ACWI作基准，不是跟踪全球AI指数的ETF；与芯片、核心纳指共享科技风险；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215528-ad449ac128a4",
+      "channel_identity_name": "浦银全球智能科技股票（QDII）C",
+      "channel": {
+        "fund_code": "014002",
+        "fund_name": "浦银全球智能科技股票（QDII）C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "1000.00",
+        "observed_remaining_daily_capacity_cny": "1000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-27",
+        "init_response_sha256": "d482487d38742cb5a6fce4eae40c18661a1497335cbb52886274e07fa8a877f7",
+        "fee_rule": {
+          "fund_code": "014002",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "1.20%",
+          "custodian_fee_rate_display": "0.20%",
+          "sales_service_fee_rate_display": "0.40%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+2日",
+          "sell_confirm_timing": "T+2日",
+          "sell_arrival_timing": "T+6日"
+        },
+        "observed_at": "2026-10-22T21:54:56+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "019578",
+      "fund_name": "摩根全球天然资源混合(QDII)C",
+      "theme": "全球天然资源股票",
+      "group_id": "global_natural_resources",
+      "region": "全球海外资源企业",
+      "risk_cluster": "global_resources",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "019578",
+      "sector_category_id": "global_resources",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "标普全球矿产及能源指数(S&P Global Mining & EnergyIndex)收益率",
+      "management_company": "摩根基金管理(中国)有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "主动混合"
+      ],
+      "vehicle_kind": "主动混合QDII",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "主动混合QDII，天然资源企业股票涉及能源、基本金属及贵金属；不是黄金现货或商品期货基金，不替代防御黄金；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215613-e5560bbd754d",
+      "channel_identity_name": "摩根全球天然资源混合(QDII)C",
+      "channel": {
+        "fund_code": "019578",
+        "fund_name": "摩根全球天然资源混合(QDII)C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "10000.00",
+        "observed_remaining_daily_capacity_cny": "10000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "3",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-27",
+        "init_response_sha256": "d709d98d9c69729c36ee3e8c59d88780c4d6878ea56328ddc0b78177ce17c3b0",
+        "fee_rule": {
+          "fund_code": "019578",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "混合型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "1.20%",
+          "custodian_fee_rate_display": "0.20%",
+          "sales_service_fee_rate_display": "0.50%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+2日",
+          "sell_confirm_timing": "T+2日",
+          "sell_arrival_timing": "T+8日"
+        },
+        "observed_at": "2026-10-22T21:55:41+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "013403",
+      "fund_name": "华夏恒生科技ETF发起式联接(QDII)C",
+      "theme": "恒生科技",
+      "group_id": "hk_technology",
+      "region": "中国香港（非全球分散）",
+      "risk_cluster": "technology_software",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "013403",
+      "sector_category_id": "technology_software",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "人民币汇率调整的恒生科技指数收益率*95%＋人民币活期存款税后利率*5%",
+      "management_company": "华夏基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "QDII",
+        "非LOF",
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": "1000",
+      "observation_tier": "capacity_verified",
+      "daily_capacity_threshold_verified": true,
+      "capacity_evidence_scope": "当轮明确剩余日容量下界，不证明永久基金日限额",
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "恒生科技ETF联接QDII，作为港股科技区域路线，不冒充全球科技；与中国互联网和港股创新药共同检查港股暴露；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T215613-e5560bbd754d",
+      "channel_identity_name": "华夏恒生科技ETF发起式联接指数（QDII）C",
+      "channel": {
+        "fund_code": "013403",
+        "fund_name": "华夏恒生科技ETF发起式联接指数（QDII）C",
+        "purchase_status": "limited",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "20000000.00",
+        "observed_remaining_daily_capacity_cny": "20000000.00",
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "32aeaa34a932cb3cbbfe2b7feb93117199f438e38e6ff2c3db1ac00aa68bbe2b",
+        "fee_rule": {
+          "fund_code": "013403",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.15%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:55:43+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "018897",
+      "fund_name": "易方达中证消费电子主题ETF联接发起式C",
+      "theme": "消费电子",
+      "group_id": "consumer_electronics",
+      "region": "中国A股",
+      "risk_cluster": "technology_hardware",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "018896",
+      "sector_category_id": "technology_hardware",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证消费电子主题指数收益率*95%+活期存款利率(税后)*5%",
+      "management_company": "易方达基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "消费电子主题；与半导体共用科技硬件风险簇；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T205232-c29979d6462f-subset-bba05d780f",
+      "channel_identity_name": "易方达中证消费电子主题ETF联接发起式C",
+      "channel": {
+        "fund_code": "018897",
+        "fund_name": "易方达中证消费电子主题ETF联接发起式C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "06fa4506d639ca9f75449300004e8c99e231fc733b104a2f3872b5a395089747",
+        "fee_rule": {
+          "fund_code": "018897",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.15%",
+          "custodian_fee_rate_display": "0.05%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T20:52:31+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "012863",
+      "fund_name": "汇添富中证电池主题ETF发起式联接C",
+      "theme": "新能源电池与汽车",
+      "group_id": "new_energy",
+      "region": "中国A股",
+      "risk_cluster": "new_energy",
+      "route_role": "representative",
+      "share_class": "C",
+      "fund_family_id": "012862",
+      "sector_category_id": "new_energy",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证电池主题指数收益率*95%+银行人民币活期存款利率(税后)*5%",
+      "management_company": "汇添富基金管理股份有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "电池与新能源汽车对应不同产业链范围，允许并列观察；同属新能源风险簇不等于同一资产。；当前赎回费归零所需持有天数：7。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+      "channel_identity_name": "汇添富中证电池主题ETF发起式联接C",
+      "channel": {
+        "fund_code": "012863",
+        "fund_name": "汇添富中证电池主题ETF发起式联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "23c915c2e4497b095364c84a545ad1f5bfe0a492a2ce48b858e254364af53b76",
+        "fee_rule": {
+          "fund_code": "012863",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.15%",
+          "custodian_fee_rate_display": "0.05%",
+          "sales_service_fee_rate_display": "0.25%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:32:20+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    },
+    {
+      "fund_code": "009068",
+      "fund_name": "国泰中证新能源汽车ETF联接C",
+      "theme": "新能源电池与汽车",
+      "group_id": "new_energy",
+      "region": "中国A股",
+      "risk_cluster": "new_energy",
+      "route_role": "alternative_index",
+      "share_class": "C",
+      "fund_family_id": "009067",
+      "sector_category_id": "new_energy",
+      "rotation_route_status": "c_verified",
+      "tracking_benchmark": "中证新能源汽车指数收益率*95%+银行活期存款利率(税后)*5%",
+      "management_company": "国泰基金管理有限公司",
+      "currency": "CNY",
+      "currency_hedged": "not_verified",
+      "tags": [
+        "ETF联接"
+      ],
+      "vehicle_kind": "ETF联接",
+      "minimum_daily_capacity_cny": null,
+      "observation_tier": "regional_capacity_pending",
+      "daily_capacity_threshold_verified": false,
+      "capacity_evidence_scope": null,
+      "evidence_status": "代码/份额/基准/同花顺可申购与费用已核验；仅观察，策略准入未批准",
+      "limitation": "电池与新能源汽车对应不同产业链范围，允许并列观察；同属新能源风险簇不等于同一资产。；当前赎回费归零所需持有天数：30。代表路线不是买入推荐。",
+      "identity_metadata_batch_id": "akthsmeta-20261022T213252-da916a23226e-subset-c1695e7fce",
+      "channel_identity_name": "国泰新能源汽车ETF发起式联接C",
+      "channel": {
+        "fund_code": "009068",
+        "fund_name": "国泰新能源汽车ETF发起式联接C",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "ee571cdf48f75510c6f51c1a17aafa236787caf10bd727d23e02aae4e324a134",
+        "fee_rule": {
+          "fund_code": "009068",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.0,
+          "discounted_first_tier_purchase_fee_rate": 0.0,
+          "channel_purchase_discount": "1.0",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "0.30%",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.10%",
+              "rate": 0.001,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T21:32:21+08:00"
+      },
+      "channel_eligible_at_verification": true,
+      "advisory_signal_allowed": false,
+      "strategy_admission": "not_approved"
+    }
   ],
   "industries": [
-    {"code": "270000", "name": "电子", "exposure_group": "technology", "route_status": "local_proxy_ready", "proxy_funds": ["007300", "019861"]},
-    {"code": "710000", "name": "计算机", "exposure_group": "technology", "route_status": "local_proxy_ready", "proxy_funds": ["012636", "160646"]},
-    {"code": "730000", "name": "通信", "exposure_group": "technology", "route_status": "candidate_proxy_added", "proxy_funds": ["007817"]},
-    {"code": "720000", "name": "传媒", "exposure_group": "technology", "route_status": "partial_proxy_only", "proxy_funds": ["100055", "160646"]},
-    {"code": "630000", "name": "电力设备", "exposure_group": "advanced_manufacturing", "route_status": "candidate_proxy_added", "proxy_funds": ["012862"]},
-    {"code": "640000", "name": "机械设备", "exposure_group": "advanced_manufacturing", "route_status": "local_proxy_ready", "proxy_funds": ["014880"]},
-    {"code": "280000", "name": "汽车", "exposure_group": "advanced_manufacturing", "route_status": "candidate_proxy_added", "proxy_funds": ["009067"]},
-    {"code": "650000", "name": "国防军工", "exposure_group": "industrial_security", "route_status": "candidate_proxy_added", "proxy_funds": ["003017"]},
-    {"code": "370000", "name": "医药生物", "exposure_group": "healthcare", "route_status": "local_proxy_ready", "proxy_funds": ["012321", "017894"]},
-    {"code": "340000", "name": "食品饮料", "exposure_group": "consumption", "route_status": "candidate_proxy_added", "proxy_funds": ["001631"]},
-    {"code": "330000", "name": "家用电器", "exposure_group": "consumption", "route_status": "candidate_proxy_added", "proxy_funds": ["005063"]},
-    {"code": "240000", "name": "有色金属", "exposure_group": "cyclical_resources", "route_status": "local_proxy_ready", "proxy_funds": ["011035", "019087"]},
-    {"code": "110000", "name": "农林牧渔", "exposure_group": "agriculture", "route_status": "local_proxy_ready", "proxy_funds": ["016077"]},
-    {"code": "490000", "name": "非银金融", "exposure_group": "financials_real_estate", "route_status": "candidate_proxy_added", "proxy_funds": ["004069"]},
-    {"code": "480000", "name": "银行", "exposure_group": "financials_real_estate", "route_status": "core_dividend_covered", "proxy_funds": ["009051"]},
-    {"code": "740000", "name": "煤炭", "exposure_group": "cyclical_resources", "route_status": "core_dividend_covered", "proxy_funds": ["009051", "378546"]},
-    {"code": "750000", "name": "石油石化", "exposure_group": "cyclical_resources", "route_status": "local_proxy_ready", "proxy_funds": ["160723", "378546"]},
-    {"code": "220000", "name": "基础化工", "exposure_group": "cyclical_resources", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "230000", "name": "钢铁", "exposure_group": "cyclical_resources", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "410000", "name": "公用事业", "exposure_group": "utilities_infrastructure", "route_status": "core_dividend_covered", "proxy_funds": ["009051"]},
-    {"code": "420000", "name": "交通运输", "exposure_group": "utilities_infrastructure", "route_status": "core_dividend_covered", "proxy_funds": ["009051"]},
-    {"code": "610000", "name": "建筑材料", "exposure_group": "utilities_infrastructure", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "620000", "name": "建筑装饰", "exposure_group": "utilities_infrastructure", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "430000", "name": "房地产", "exposure_group": "financials_real_estate", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "450000", "name": "商贸零售", "exposure_group": "consumption", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "460000", "name": "社会服务", "exposure_group": "consumption", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "770000", "name": "美容护理", "exposure_group": "consumption", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "350000", "name": "纺织服饰", "exposure_group": "consumption", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "360000", "name": "轻工制造", "exposure_group": "consumption", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "760000", "name": "环保", "exposure_group": "utilities_infrastructure", "route_status": "crowding_context_only", "proxy_funds": []},
-    {"code": "510000", "name": "综合", "exposure_group": "utilities_infrastructure", "route_status": "crowding_context_only", "proxy_funds": []}
-  ]
+    {
+      "code": "270000",
+      "name": "电子",
+      "exposure_group": "technology",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "007301",
+        "019861"
+      ]
+    },
+    {
+      "code": "710000",
+      "name": "计算机",
+      "exposure_group": "technology",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "012637",
+        "160646"
+      ]
+    },
+    {
+      "code": "730000",
+      "name": "通信",
+      "exposure_group": "technology",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "007818"
+      ]
+    },
+    {
+      "code": "720000",
+      "name": "传媒",
+      "exposure_group": "technology",
+      "route_status": "partial_proxy_only",
+      "proxy_funds": [
+        "022184",
+        "160646"
+      ]
+    },
+    {
+      "code": "630000",
+      "name": "电力设备",
+      "exposure_group": "advanced_manufacturing",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "640000",
+      "name": "机械设备",
+      "exposure_group": "advanced_manufacturing",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "014881"
+      ]
+    },
+    {
+      "code": "280000",
+      "name": "汽车",
+      "exposure_group": "advanced_manufacturing",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "650000",
+      "name": "国防军工",
+      "exposure_group": "industrial_security",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "005693"
+      ]
+    },
+    {
+      "code": "370000",
+      "name": "医药生物",
+      "exposure_group": "healthcare",
+      "route_status": "verified_domestic_medical_proxy",
+      "proxy_funds": [
+        "012323"
+      ]
+    },
+    {
+      "code": "340000",
+      "name": "食品饮料",
+      "exposure_group": "consumption",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "330000",
+      "name": "家用电器",
+      "exposure_group": "consumption",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "240000",
+      "name": "有色金属",
+      "exposure_group": "cyclical_resources",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "019088"
+      ]
+    },
+    {
+      "code": "110000",
+      "name": "农林牧渔",
+      "exposure_group": "agriculture",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "490000",
+      "name": "非银金融",
+      "exposure_group": "financials_real_estate",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": []
+    },
+    {
+      "code": "480000",
+      "name": "银行",
+      "exposure_group": "financials_real_estate",
+      "route_status": "core_dividend_covered",
+      "proxy_funds": [
+        "009051"
+      ]
+    },
+    {
+      "code": "740000",
+      "name": "煤炭",
+      "exposure_group": "cyclical_resources",
+      "route_status": "core_dividend_covered",
+      "proxy_funds": [
+        "009051",
+        "378546"
+      ]
+    },
+    {
+      "code": "750000",
+      "name": "石油石化",
+      "exposure_group": "cyclical_resources",
+      "route_status": "local_proxy_ready",
+      "proxy_funds": [
+        "160723",
+        "378546"
+      ]
+    },
+    {
+      "code": "220000",
+      "name": "基础化工",
+      "exposure_group": "cyclical_resources",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "230000",
+      "name": "钢铁",
+      "exposure_group": "cyclical_resources",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "410000",
+      "name": "公用事业",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "core_dividend_covered",
+      "proxy_funds": [
+        "009051"
+      ]
+    },
+    {
+      "code": "420000",
+      "name": "交通运输",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "core_dividend_covered",
+      "proxy_funds": [
+        "009051"
+      ]
+    },
+    {
+      "code": "610000",
+      "name": "建筑材料",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "620000",
+      "name": "建筑装饰",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "430000",
+      "name": "房地产",
+      "exposure_group": "financials_real_estate",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "450000",
+      "name": "商贸零售",
+      "exposure_group": "consumption",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "460000",
+      "name": "社会服务",
+      "exposure_group": "consumption",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "770000",
+      "name": "美容护理",
+      "exposure_group": "consumption",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "350000",
+      "name": "纺织服饰",
+      "exposure_group": "consumption",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "360000",
+      "name": "轻工制造",
+      "exposure_group": "consumption",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "760000",
+      "name": "环保",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    },
+    {
+      "code": "510000",
+      "name": "综合",
+      "exposure_group": "utilities_infrastructure",
+      "route_status": "crowding_context_only",
+      "proxy_funds": []
+    }
+  ],
+  "channel_verified_at": "2026-10-22T23:01:20+08:00",
+  "pool_version": 2,
+  "pool_path": "config/satellite_observation_pool_v2.json",
+  "reference_routes": [
+    {
+      "fund_code": "019861",
+      "sector_category_id": "technology_reference",
+      "sector_category_name": "科技对照",
+      "observation_kind": "comparison",
+      "subdirection": "科创100高波动科技宽基",
+      "reason": "A股科创100ETF联接A；按最新用户口径作为高波动科技宽基对照，不属于当前核心仓",
+      "fund_name": "鹏华上证科创100ETF联接A",
+      "channel": {
+        "fund_code": "019861",
+        "fund_name": "鹏华上证科创100ETF联接A",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "a928c804bc9a69a50b420ace4e2e7a98296009e5a1c9513697f50b7c367bd852",
+        "fee_rule": {
+          "fund_code": "019861",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.01,
+          "discounted_first_tier_purchase_fee_rate": 0.001,
+          "channel_purchase_discount": "0.1",
+          "management_fee_rate_display": "0.15%",
+          "custodian_fee_rate_display": "0.05%",
+          "sales_service_fee_rate_display": "--",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天(包含)-30天",
+              "rate_display": "0.50%",
+              "rate": 0.005,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": 30
+            },
+            {
+              "label": "30天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 30,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 30,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 30,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+3日"
+        },
+        "observed_at": "2026-10-22T19:05:47+08:00"
+      },
+      "advisory_signal_allowed": false
+    },
+    {
+      "fund_code": "160646",
+      "sector_category_id": "technology_reference",
+      "sector_category_name": "科技对照",
+      "observation_kind": "comparison",
+      "subdirection": "科技宽主题",
+      "reason": "A+H科技宽主题对照，避免与软件及科技硬件重复计数",
+      "fund_name": "鹏华中证沪港深科技龙头指数(LOF)A",
+      "channel": {
+        "fund_code": "160646",
+        "fund_name": "鹏华中证沪港深科技龙头指数（LOF）A",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "f78f27670f21938a775a74db8f3f27cd4416b6becce9ffd948e278b52b260ae3",
+        "fee_rule": {
+          "fund_code": "160646",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.012,
+          "discounted_first_tier_purchase_fee_rate": 0.0012,
+          "channel_purchase_discount": "0.1",
+          "management_fee_rate_display": "0.60%",
+          "custodian_fee_rate_display": "0.15%",
+          "sales_service_fee_rate_display": "--",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+4日"
+        },
+        "observed_at": "2026-10-22T19:05:48+08:00"
+      },
+      "advisory_signal_allowed": false
+    },
+    {
+      "fund_code": "028777",
+      "sector_category_id": "industrial_security",
+      "sector_category_name": "国防军工",
+      "observation_kind": "forward_only",
+      "subdirection": "卫星产业",
+      "reason": "归国防军工大类下卫星产业方向；2026-09-29成立且历史短、费用待补证，仅前瞻观察，不冒充太空算力",
+      "fund_name": "招商中证卫星产业ETF发起式联接A",
+      "channel": {
+        "fund_code": "028777",
+        "fund_name": "招商中证卫星产业ETF发起式联接A",
+        "purchase_status": "open",
+        "minimum_purchase_cny": "100.00",
+        "minimum_additional_purchase_cny": "100.00",
+        "maximum_single_purchase_cny": "99999999999999.99",
+        "observed_remaining_daily_capacity_cny": null,
+        "product_daily_limit_cny": null,
+        "limit_note": "渠道maxBuy及剩余额度为当轮观测；技术上限不等于已证明的基金日限额；A/C共享额度未知",
+        "fund_risk_level": "4",
+        "next_subscription_application_date": "20261023",
+        "platform_displayed_confirmation_date": "2026-10-26",
+        "init_response_sha256": "c94af9e1f3eafd8ff591e15718e38153eefa3e844708c75b04ea9945d841548d",
+        "fee_rule": {
+          "fund_code": "028777",
+          "minimum_purchase_cny": "100",
+          "channel_fund_type": "股票型",
+          "statutory_first_tier_purchase_fee_rate": 0.003,
+          "discounted_first_tier_purchase_fee_rate": 0.0003,
+          "channel_purchase_discount": "0.1",
+          "management_fee_rate_display": "0.50%",
+          "custodian_fee_rate_display": "0.10%",
+          "sales_service_fee_rate_display": "--",
+          "redemption_fee_tiers": [
+            {
+              "label": "7天以下",
+              "rate_display": "1.50%",
+              "rate": 0.015,
+              "minimum_holding_days_inclusive": 0,
+              "maximum_holding_days_exclusive": 7
+            },
+            {
+              "label": "7天以上(包含)",
+              "rate_display": "0.00%",
+              "rate": 0.0,
+              "minimum_holding_days_inclusive": 7,
+              "maximum_holding_days_exclusive": null
+            }
+          ],
+          "zero_redemption_fee_min_holding_days": 7,
+          "lowest_redemption_fee_rate": 0.0,
+          "lowest_redemption_fee_min_holding_days": 7,
+          "buy_confirm_timing": "T+1日",
+          "sell_confirm_timing": "T+1日",
+          "sell_arrival_timing": "T+2日"
+        },
+        "observed_at": "2026-10-22T19:05:50+08:00"
+      },
+      "advisory_signal_allowed": false
+    }
+  ],
+  "sector_categories": [
+    {
+      "id": "technology_hardware",
+      "name": "科技硬件"
+    },
+    {
+      "id": "technology_software",
+      "name": "软件与应用"
+    },
+    {
+      "id": "strategic_metals",
+      "name": "资源金属"
+    },
+    {
+      "id": "industrial_security",
+      "name": "国防军工"
+    },
+    {
+      "id": "healthcare",
+      "name": "医药医疗",
+      "note": "国内医疗与港股创新药保留不同地域和指数；后续策略共同检查医疗总暴露，当前不新增权重或交易规则"
+    },
+    {
+      "id": "advanced_manufacturing",
+      "name": "全球先进制造"
+    },
+    {
+      "id": "global_resources",
+      "name": "全球天然资源"
+    },
+    {
+      "id": "new_energy",
+      "name": "新能源"
+    }
+  ],
+  "pending_c_share_reviews": []
 }

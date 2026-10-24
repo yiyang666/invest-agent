@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "revision": "2026-10-22-identity-012321-r1",
+  "incidents": [
+    {
+      "incident_id": "2026-10-22-012321",
+      "fund_code": "012321",
+      "confirmed_name": "东财云计算指数增强A",
+      "incorrect_name": "华宝中证医疗ETF联接A",
+      "quarantined": true,
+      "reason": "012321 为云计算与大数据指数增强，旧医疗赛道映射错误；暂停新增建议，须重新评审科技暴露及回测证据。",
+      "metadata_batch_id": "akthsmeta-20261022T174525-e36084b6a08e",
+      "channel_identity_source": "aijijin fund subscribe-init --fund-code 012321 (2026-10-22)",
+      "invalidated_report_paths": [
+        "data/reports/cashflow_6211_converged_v2_0.json",
+        "data/reports/cashflow_6211_converged_v2_1.json",
+        "data/reports/cashflow_6211_converged_v2_2.json"
+      ]
+    }
+  ]
+}

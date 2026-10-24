@@ -16,7 +16,12 @@ class FundFeeRulesCatalogTests(unittest.TestCase):
     def test_all_watched_funds_have_registered_channel_fee_rules(self) -> None:
         watched_codes = {item["fund_code"] for item in self.catalog["classifications"]}
         registered_codes = {item["fund_code"] for item in self.fee_rules["funds"]}
-        self.assertTrue(watched_codes.issubset(registered_codes))
+        pool = json.loads((ROOT / "config/satellite_observation_pool_v2.json").read_text())
+        forward_only = {item["fund_code"] for item in pool["reference_routes"]
+                        if item.get("observation_kind") == "forward_only"
+                        and item.get("advisory_signal_allowed") is False}
+        self.assertEqual(forward_only, {"028777"})
+        self.assertTrue((watched_codes - forward_only).issubset(registered_codes))
 
     def test_short_bond_006932_has_exact_7_to_30_day_redemption_fee_tier(self) -> None:
         by_code = {item["fund_code"]: item for item in self.fee_rules["funds"]}

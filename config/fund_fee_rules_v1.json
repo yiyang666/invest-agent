@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_id": "fund_fee_rules_v1",
-  "observed_at": "2026-10-17T13:30:28+08:00",
+  "observed_at": "2026-10-20T13:27:09+08:00",
   "channel": "aijijin_thsfund_current_channel",
   "mode": "sanitized_read_only_fee_rule_evidence",
   "source_command": "aijijin fund fee-rule --fund-code <code>",
@@ -147,6 +147,321 @@
       "observed_at": "2026-10-17T13:30:28+08:00"
     },
     {
+      "fund_code": "001631",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.30%",
+          "rate": 0.003,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.05%",
+          "rate": 0.0005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": null,
+      "lowest_redemption_fee_rate": 0.0005,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "天弘中证食品饮料ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "food_beverage_satellite",
+      "fund_type": "食品饮料",
+      "observed_at": "2026-10-22T19:05:40+08:00"
+    },
+    {
+      "fund_code": "003017",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-1年",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 365
+        },
+        {
+          "label": "1年(包含)-2年",
+          "rate_display": "0.30%",
+          "rate": 0.003,
+          "minimum_holding_days_inclusive": 365,
+          "maximum_holding_days_exclusive": 730
+        },
+        {
+          "label": "2年以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 730,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 730,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 730,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "广发中证军工ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "defense_satellite",
+      "fund_type": "国防军工",
+      "observed_at": "2026-10-22T19:05:36+08:00"
+    },
+    {
+      "fund_code": "004069",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-1年",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 365
+        },
+        {
+          "label": "1年(包含)-2年",
+          "rate_display": "0.25%",
+          "rate": 0.0025,
+          "minimum_holding_days_inclusive": 365,
+          "maximum_holding_days_exclusive": 730
+        },
+        {
+          "label": "2年以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 730,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 730,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 730,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "南方中证全指证券公司ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "securities_satellite",
+      "fund_type": "证券公司",
+      "observed_at": "2026-10-22T19:05:38+08:00"
+    },
+    {
+      "fund_code": "004070",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.40%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "南方中证全指证券公司ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "securities_satellite",
+      "fund_type": "证券公司",
+      "observed_at": "2026-10-22T21:32:27+08:00"
+    },
+    {
+      "fund_code": "005063",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.10%",
+          "rate": 0.001,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "广发中证全指家用电器ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "appliances_satellite",
+      "fund_type": "家用电器",
+      "observed_at": "2026-10-22T19:05:39+08:00"
+    },
+    {
+      "fund_code": "005693",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.20%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "广发中证军工ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "defense_satellite",
+      "fund_type": "国防军工",
+      "observed_at": "2026-10-22T21:32:25+08:00"
+    },
+    {
+      "fund_code": "006309",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "混合型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "1.00%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+5日",
+      "fund_name": "汇添富全球消费混合(QDII)人民币C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_consumption_satellite",
+      "fund_type": "全球消费",
+      "observed_at": "2026-10-22T21:54:53+08:00"
+    },
+    {
       "fund_code": "006932",
       "fund_name": "平安0-3年期政策性金融债债券A",
       "position_bucket": "防御仓",
@@ -190,6 +505,186 @@
       "sell_confirm_timing": "T+1日",
       "sell_arrival_timing": "T+2日",
       "observed_at": "2026-10-17T13:30:28+08:00"
+    },
+    {
+      "fund_code": "007300",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.008,
+      "discounted_first_tier_purchase_fee_rate": 0.0008,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-1年",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 365
+        },
+        {
+          "label": "1年以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 365,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 365,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 365,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国联安中证全指半导体产品与设备ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "semiconductor_satellite",
+      "fund_type": "半导体",
+      "observed_at": "2026-10-22T19:05:26+08:00"
+    },
+    {
+      "fund_code": "007301",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.25%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国联安中证全指半导体产品与设备ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "semiconductor_satellite",
+      "fund_type": "半导体",
+      "observed_at": "2026-10-22T20:52:30+08:00"
+    },
+    {
+      "fund_code": "007817",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.75%",
+          "rate": 0.0075,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天(包含)-180天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": 180
+        },
+        {
+          "label": "180天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 180,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 180,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 180,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证全指通信设备ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "telecom_satellite",
+      "fund_type": "通信设备",
+      "observed_at": "2026-10-22T19:05:27+08:00"
+    },
+    {
+      "fund_code": "007818",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.10%",
+          "rate": 0.001,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证全指通信设备ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "telecom_satellite",
+      "fund_type": "通信设备",
+      "observed_at": "2026-10-22T20:52:30+08:00"
     },
     {
       "fund_code": "008114",
@@ -358,58 +853,6 @@
       "observed_at": "2026-10-17T13:30:28+08:00"
     },
     {
-      "fund_code": "539003",
-      "fund_name": "建信富时100指数(QDII)A人民币",
-      "position_bucket": "核心仓",
-      "sleeve": "uk_broad_core",
-      "fund_type": "富时100",
-      "minimum_purchase_cny": "1",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.80%",
-      "custodian_fee_rate_display": "0.20%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.75%",
-          "rate": 0.0075,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天(包含)-180天",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": 180
-        },
-        {
-          "label": "180天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 180,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 180,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 180,
-      "buy_confirm_timing": "T+2日",
-      "sell_confirm_timing": "T+2日",
-      "sell_arrival_timing": "T+6日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
       "fund_code": "009051",
       "fund_name": "易方达中证红利ETF联接A",
       "position_bucket": "核心仓",
@@ -460,6 +903,674 @@
       "sell_confirm_timing": "T+1日",
       "sell_arrival_timing": "T+2日",
       "observed_at": "2026-10-17T13:30:28+08:00"
+    },
+    {
+      "fund_code": "009067",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.75%",
+          "rate": 0.0075,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天(包含)-180天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": 180
+        },
+        {
+          "label": "180天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 180,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 180,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 180,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证新能源汽车ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "new_energy_satellite",
+      "fund_type": "新能源电池与汽车",
+      "observed_at": "2026-10-22T19:05:33+08:00"
+    },
+    {
+      "fund_code": "009068",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.10%",
+          "rate": 0.001,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证新能源汽车ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "new_energy_satellite",
+      "fund_type": "新能源电池与汽车",
+      "observed_at": "2026-10-22T21:32:21+08:00"
+    },
+    {
+      "fund_code": "011035",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.10%",
+          "rate": 0.001,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "嘉实中证稀土产业ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "rare_metals_satellite",
+      "fund_type": "稀有金属与稀土",
+      "observed_at": "2026-10-22T19:05:35+08:00"
+    },
+    {
+      "fund_code": "011036",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.10%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "嘉实中证稀土产业ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "rare_metals_satellite",
+      "fund_type": "稀有金属与稀土",
+      "observed_at": "2026-10-22T21:32:24+08:00"
+    },
+    {
+      "fund_code": "012321",
+      "fund_name": "东财云计算指数增强A",
+      "position_bucket": "卫星仓",
+      "sleeve": "cloud_computing_satellite",
+      "fund_type": "云计算指数增强",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.015,
+      "discounted_first_tier_purchase_fee_rate": 0.0015,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.75%",
+          "rate": 0.0075,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天(包含)-1年",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": 365
+        },
+        {
+          "label": "1年(包含)-2年",
+          "rate_display": "0.25%",
+          "rate": 0.0025,
+          "minimum_holding_days_inclusive": 365,
+          "maximum_holding_days_exclusive": 730
+        },
+        {
+          "label": "2年以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 730,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 730,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 730,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "observed_at": "2026-10-17T13:30:28+08:00"
+    },
+    {
+      "fund_code": "012323",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.20%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "华宝医疗ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "cn_medical_satellite",
+      "fund_type": "国内医疗",
+      "observed_at": "2026-10-22T19:05:43+08:00"
+    },
+    {
+      "fund_code": "012636",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.75%",
+          "rate": 0.0075,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天(包含)-180天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": 180
+        },
+        {
+          "label": "180天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 180,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 180,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 180,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证全指软件ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "software_satellite",
+      "fund_type": "软件",
+      "observed_at": "2026-10-22T19:05:29+08:00"
+    },
+    {
+      "fund_code": "012637",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.10%",
+          "rate": 0.001,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "国泰中证全指软件ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "software_satellite",
+      "fund_type": "软件",
+      "observed_at": "2026-10-22T20:52:32+08:00"
+    },
+    {
+      "fund_code": "012862",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.15%",
+      "custodian_fee_rate_display": "0.05%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "汇添富中证电池主题ETF发起式联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "new_energy_satellite",
+      "fund_type": "新能源电池与汽车",
+      "observed_at": "2026-10-22T19:05:32+08:00"
+    },
+    {
+      "fund_code": "012863",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.15%",
+      "custodian_fee_rate_display": "0.05%",
+      "sales_service_fee_rate_display": "0.25%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "汇添富中证电池主题ETF发起式联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "new_energy_satellite",
+      "fund_type": "新能源电池与汽车",
+      "observed_at": "2026-10-22T21:32:20+08:00"
+    },
+    {
+      "fund_code": "013403",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.15%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "华夏恒生科技ETF发起式联接(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "hk_technology_satellite",
+      "fund_type": "恒生科技",
+      "observed_at": "2026-10-22T21:55:43+08:00"
+    },
+    {
+      "fund_code": "014002",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "0.40%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+6日",
+      "fund_name": "浦银全球智能科技(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_smart_technology_satellite",
+      "fund_type": "全球智能科技",
+      "observed_at": "2026-10-22T21:54:56+08:00"
+    },
+    {
+      "fund_code": "014880",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.30%",
+          "rate": 0.003,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.05%",
+          "rate": 0.0005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": null,
+      "lowest_redemption_fee_rate": 0.0005,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "天弘中证机器人ETF发起联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "robotics_satellite",
+      "fund_type": "机器人",
+      "observed_at": "2026-10-22T19:05:31+08:00"
+    },
+    {
+      "fund_code": "014881",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.20%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "天弘中证机器人ETF发起联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "robotics_satellite",
+      "fund_type": "机器人",
+      "observed_at": "2026-10-22T20:52:35+08:00"
+    },
+    {
+      "fund_code": "016077",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "华夏中证农业主题ETF发起式联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "agriculture_satellite",
+      "fund_type": "农业",
+      "observed_at": "2026-10-22T19:05:37+08:00"
     },
     {
       "fund_code": "016452",
@@ -538,6 +1649,51 @@
       "observed_at": "2026-10-17T13:30:28+08:00"
     },
     {
+      "fund_code": "016665",
+      "minimum_purchase_cny": "1",
+      "channel_fund_type": "混合型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+5日",
+      "fund_name": "天弘全球高端制造混合(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_manufacturing_satellite",
+      "fund_type": "全球高端制造",
+      "observed_at": "2026-10-22T21:52:07+08:00"
+    },
+    {
       "fund_code": "017437",
       "fund_name": "华宝纳斯达克精选股票发起式(QDII)C",
       "position_bucket": "核心仓",
@@ -581,6 +1737,241 @@
       "sell_confirm_timing": "T+2日",
       "sell_arrival_timing": "T+5日",
       "observed_at": "2026-10-17T13:30:28+08:00"
+    },
+    {
+      "fund_code": "017654",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "0.50%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+7日",
+      "fund_name": "创金合信全球芯片产业股票发起(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_semiconductor_satellite",
+      "fund_type": "全球芯片",
+      "observed_at": "2026-10-22T21:52:04+08:00"
+    },
+    {
+      "fund_code": "017894",
+      "fund_name": "汇添富纳斯达克生物科技ETF发起式联接指数（QDII）人民币A",
+      "position_bucket": "卫星仓",
+      "sleeve": "qdii_satellite",
+      "fund_type": "QDII卫星",
+      "minimum_purchase_cny": "1",
+      "channel_fund_type": "QDII",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "--",
+      "custodian_fee_rate_display": "--",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "0天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+4日",
+      "observed_at": "2026-08-26T20:07:39+08:00"
+    },
+    {
+      "fund_code": "018896",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.15%",
+      "custodian_fee_rate_display": "0.05%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "易方达中证消费电子主题ETF联接发起式A",
+      "position_bucket": "卫星仓",
+      "sleeve": "consumer_electronics_satellite",
+      "fund_type": "消费电子",
+      "observed_at": "2026-10-22T19:05:28+08:00"
+    },
+    {
+      "fund_code": "018897",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.15%",
+      "custodian_fee_rate_display": "0.05%",
+      "sales_service_fee_rate_display": "0.30%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "易方达中证消费电子主题ETF联接发起式C",
+      "position_bucket": "卫星仓",
+      "sleeve": "consumer_electronics_satellite",
+      "fund_type": "消费电子",
+      "observed_at": "2026-10-22T20:52:31+08:00"
+    },
+    {
+      "fund_code": "019087",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.45%",
+      "custodian_fee_rate_display": "0.07%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "工银中证稀有金属主题ETF发起式联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "rare_metals_satellite",
+      "fund_type": "稀有金属与稀土",
+      "observed_at": "2026-10-22T19:05:34+08:00"
+    },
+    {
+      "fund_code": "019088",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.45%",
+      "custodian_fee_rate_display": "0.07%",
+      "sales_service_fee_rate_display": "0.10%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "工银中证稀有金属主题ETF发起式联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "rare_metals_satellite",
+      "fund_type": "稀有金属与稀土",
+      "observed_at": "2026-10-22T21:32:22+08:00"
     },
     {
       "fund_code": "019172",
@@ -666,6 +2057,51 @@
       "observed_at": "2026-10-17T13:30:28+08:00"
     },
     {
+      "fund_code": "019578",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "混合型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "0.50%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+8日",
+      "fund_name": "摩根全球天然资源混合(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_natural_resources_satellite",
+      "fund_type": "全球天然资源股票",
+      "observed_at": "2026-10-22T21:55:41+08:00"
+    },
+    {
       "fund_code": "019736",
       "fund_name": "宝盈纳斯达克100指数发起(QDII)A",
       "position_bucket": "核心仓",
@@ -704,205 +2140,11 @@
       "observed_at": "2026-10-17T13:30:28+08:00"
     },
     {
-      "fund_code": "007300",
-      "fund_name": "国联安中证全指半导体产品与设备ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "semiconductor_satellite",
-      "fund_type": "半导体芯片",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.008,
-      "discounted_first_tier_purchase_fee_rate": 0.0008,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-1年",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 365
-        },
-        {
-          "label": "1年以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 365,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 365,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 365,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "014880",
-      "fund_name": "天弘中证机器人ETF发起联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "robotics_satellite",
-      "fund_type": "机器人与具身智能",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.30%",
-          "rate": 0.003,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天以上(包含)",
-          "rate_display": "0.05%",
-          "rate": 0.0005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": null,
-      "lowest_redemption_fee_rate": 0.0005,
-      "lowest_redemption_fee_min_holding_days": 30,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "012636",
-      "fund_name": "国泰中证全指软件ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "software_satellite",
-      "fund_type": "AI软件与计算机",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.75%",
-          "rate": 0.0075,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天(包含)-180天",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": 180
-        },
-        {
-          "label": "180天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 180,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 180,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 180,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "007817",
-      "fund_name": "国泰中证全指通信设备ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "telecom_computing_satellite",
-      "fund_type": "算力光模块与通信",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.75%",
-          "rate": 0.0075,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天(包含)-180天",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": 180
-        },
-        {
-          "label": "180天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 180,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 180,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 180,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
       "fund_code": "019861",
       "fund_name": "鹏华上证科创100ETF联接A",
       "position_bucket": "卫星仓",
-      "sleeve": "star100_satellite",
-      "fund_type": "科创100硬科技",
+      "sleeve": "sci_tech_broad_satellite",
+      "fund_type": "科创100高波动宽基对照",
       "minimum_purchase_cny": "100",
       "channel_fund_type": "股票型",
       "statutory_first_tier_purchase_fee_rate": 0.01,
@@ -936,515 +2178,6 @@
       ],
       "zero_redemption_fee_min_holding_days": 30,
       "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 30,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "160646",
-      "fund_name": "鹏华中证沪港深科技龙头指数(LOF)A",
-      "position_bucket": "卫星仓",
-      "sleeve": "sh_hk_sz_passive_technology_satellite",
-      "fund_type": "沪港深科技龙头",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.60%",
-      "custodian_fee_rate_display": "0.15%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 7,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 7,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+4日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "011035",
-      "fund_name": "嘉实中证稀土产业ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "rare_earth_satellite",
-      "fund_type": "稀土战略资源",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.10%",
-          "rate": 0.001,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 30,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 30,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "019087",
-      "fund_name": "工银中证稀有金属主题ETF发起式联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "rare_metals_satellite",
-      "fund_type": "有色与稀有金属",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.45%",
-      "custodian_fee_rate_display": "0.07%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 7,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 7,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "016077",
-      "fund_name": "华夏中证农业主题ETF发起式联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "agriculture_satellite",
-      "fund_type": "农业与猪粮周期",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 30,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 30,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "004069",
-      "fund_name": "南方中证全指证券公司ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "securities_satellite",
-      "fund_type": "券商与非银金融",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-1年",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 365
-        },
-        {
-          "label": "1年(包含)-2年",
-          "rate_display": "0.25%",
-          "rate": 0.0025,
-          "minimum_holding_days_inclusive": 365,
-          "maximum_holding_days_exclusive": 730
-        },
-        {
-          "label": "2年以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 730,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 730,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 730,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "012862",
-      "fund_name": "汇添富中证电池主题ETF发起式联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "battery_new_energy_satellite",
-      "fund_type": "新能源电池与储能",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.15%",
-      "custodian_fee_rate_display": "0.05%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 7,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 7,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "012321",
-      "fund_name": "华宝中证医疗ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "healthcare_medical_satellite",
-      "fund_type": "医疗与创新药",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.015,
-      "discounted_first_tier_purchase_fee_rate": 0.0015,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "1.20%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.75%",
-          "rate": 0.0075,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天(包含)-1年",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": 365
-        },
-        {
-          "label": "1年(包含)-2年",
-          "rate_display": "0.25%",
-          "rate": 0.0025,
-          "minimum_holding_days_inclusive": 365,
-          "maximum_holding_days_exclusive": 730
-        },
-        {
-          "label": "2年以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 730,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 730,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 730,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "003017",
-      "fund_name": "广发中证军工ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "defense_aerospace_satellite",
-      "fund_type": "国防军工与航天",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-1年",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 365
-        },
-        {
-          "label": "1年(包含)-2年",
-          "rate_display": "0.30%",
-          "rate": 0.003,
-          "minimum_holding_days_inclusive": 365,
-          "maximum_holding_days_exclusive": 730
-        },
-        {
-          "label": "2年以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 730,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 730,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 730,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "009067",
-      "fund_name": "华夏中证新能源汽车ETF发起式联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "smart_ev_satellite",
-      "fund_type": "智能电车与汽车",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.75%",
-          "rate": 0.0075,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天(包含)-180天",
-          "rate_display": "0.50%",
-          "rate": 0.005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": 180
-        },
-        {
-          "label": "180天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 180,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 180,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 180,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "005063",
-      "fund_name": "广发中证全指家用电器ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "home_appliance_satellite",
-      "fund_type": "家用电器龙头",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.012,
-      "discounted_first_tier_purchase_fee_rate": 0.0012,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.10%",
-          "rate": 0.001,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天以上(包含)",
-          "rate_display": "0.00%",
-          "rate": 0.0,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": 30,
-      "lowest_redemption_fee_rate": 0.0,
-      "lowest_redemption_fee_min_holding_days": 30,
-      "buy_confirm_timing": "T+1日",
-      "sell_confirm_timing": "T+1日",
-      "sell_arrival_timing": "T+3日",
-      "observed_at": "2026-10-17T13:30:28+08:00"
-    },
-    {
-      "fund_code": "001631",
-      "fund_name": "天弘中证食品饮料ETF联接A",
-      "position_bucket": "卫星仓",
-      "sleeve": "food_beverage_satellite",
-      "fund_type": "食品饮料消费",
-      "minimum_purchase_cny": "100",
-      "channel_fund_type": "股票型",
-      "statutory_first_tier_purchase_fee_rate": 0.01,
-      "discounted_first_tier_purchase_fee_rate": 0.001,
-      "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "0.50%",
-      "custodian_fee_rate_display": "0.10%",
-      "sales_service_fee_rate_display": "--",
-      "redemption_fee_tiers": [
-        {
-          "label": "7天以下",
-          "rate_display": "1.50%",
-          "rate": 0.015,
-          "minimum_holding_days_inclusive": 0,
-          "maximum_holding_days_exclusive": 7
-        },
-        {
-          "label": "7天(包含)-30天",
-          "rate_display": "0.30%",
-          "rate": 0.003,
-          "minimum_holding_days_inclusive": 7,
-          "maximum_holding_days_exclusive": 30
-        },
-        {
-          "label": "30天以上(包含)",
-          "rate_display": "0.05%",
-          "rate": 0.0005,
-          "minimum_holding_days_inclusive": 30,
-          "maximum_holding_days_exclusive": null
-        }
-      ],
-      "zero_redemption_fee_min_holding_days": null,
-      "lowest_redemption_fee_rate": 0.0005,
       "lowest_redemption_fee_min_holding_days": 30,
       "buy_confirm_timing": "T+1日",
       "sell_confirm_timing": "T+1日",
@@ -1490,11 +2223,208 @@
       "observed_at": "2026-08-26T20:07:39+08:00"
     },
     {
-      "fund_code": "100055",
-      "fund_name": "富国全球科技互联网股票（QDII）A",
+      "fund_code": "020893",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.01,
+      "discounted_first_tier_purchase_fee_rate": 0.001,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "景顺长城国证机器人产业ETF联接A",
       "position_bucket": "卫星仓",
-      "sleeve": "qdii_satellite",
-      "fund_type": "QDII卫星",
+      "sleeve": "robotics_satellite",
+      "fund_type": "机器人",
+      "observed_at": "2026-10-22T19:05:30+08:00"
+    },
+    {
+      "fund_code": "020894",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.20%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "景顺长城国证机器人产业ETF联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "robotics_satellite",
+      "fund_type": "机器人",
+      "observed_at": "2026-10-22T20:52:34+08:00"
+    },
+    {
+      "fund_code": "021030",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.008,
+      "discounted_first_tier_purchase_fee_rate": 0.0008,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+2日",
+      "fund_name": "汇添富国证港股通创新药ETF发起式联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "hk_innovative_drug_satellite",
+      "fund_type": "港股创新药",
+      "observed_at": "2026-10-22T19:05:44+08:00"
+    },
+    {
+      "fund_code": "021031",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "0.20%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 7,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+2日",
+      "fund_name": "汇添富国证港股通创新药ETF发起式联接C",
+      "position_bucket": "卫星仓",
+      "sleeve": "hk_innovative_drug_satellite",
+      "fund_type": "港股创新药",
+      "observed_at": "2026-10-22T19:05:45+08:00"
+    },
+    {
+      "fund_code": "022184",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.0,
+      "discounted_first_tier_purchase_fee_rate": 0.0,
+      "channel_purchase_discount": "1.0",
+      "management_fee_rate_display": "1.20%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "0.40%",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 30,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 30,
+      "buy_confirm_timing": "T+2日",
+      "sell_confirm_timing": "T+2日",
+      "sell_arrival_timing": "T+7日",
+      "fund_name": "富国全球科技互联网股票(QDII)C",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_internet_satellite",
+      "fund_type": "全球科技互联网（中国互联网偏重）",
+      "observed_at": "2026-10-22T21:52:05+08:00"
+    },
+    {
+      "fund_code": "100055",
+      "fund_name": "富国全球科技互联网股票(QDII)A",
+      "position_bucket": "卫星仓",
+      "sleeve": "global_software_internet_reference",
+      "fund_type": "软件互联网（全球科技主动对照）",
       "minimum_purchase_cny": "100",
       "channel_fund_type": "QDII",
       "statutory_first_tier_purchase_fee_rate": 0.015,
@@ -1549,22 +2479,22 @@
       "observed_at": "2026-08-26T20:07:39+08:00"
     },
     {
-      "fund_code": "017894",
-      "fund_name": "汇添富纳斯达克生物科技ETF发起式联接指数（QDII）人民币A",
+      "fund_code": "160646",
+      "fund_name": "鹏华中证沪港深科技龙头指数(LOF)A",
       "position_bucket": "卫星仓",
-      "sleeve": "qdii_satellite",
-      "fund_type": "QDII卫星",
-      "minimum_purchase_cny": "1",
-      "channel_fund_type": "QDII",
+      "sleeve": "technology_broad_reference",
+      "fund_type": "科技宽主题对照",
+      "minimum_purchase_cny": "100",
+      "channel_fund_type": "股票型",
       "statutory_first_tier_purchase_fee_rate": 0.012,
       "discounted_first_tier_purchase_fee_rate": 0.0012,
       "channel_purchase_discount": "0.1",
-      "management_fee_rate_display": "--",
-      "custodian_fee_rate_display": "--",
+      "management_fee_rate_display": "0.60%",
+      "custodian_fee_rate_display": "0.15%",
       "sales_service_fee_rate_display": "--",
       "redemption_fee_tiers": [
         {
-          "label": "0天以下",
+          "label": "7天以下",
           "rate_display": "1.50%",
           "rate": 0.015,
           "minimum_holding_days_inclusive": 0,
@@ -1581,10 +2511,114 @@
       "zero_redemption_fee_min_holding_days": 7,
       "lowest_redemption_fee_rate": 0.0,
       "lowest_redemption_fee_min_holding_days": 7,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+4日",
+      "observed_at": "2026-10-17T13:30:28+08:00"
+    },
+    {
+      "fund_code": "162412",
+      "minimum_purchase_cny": "10",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.50%",
+      "custodian_fee_rate_display": "0.10%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-1年",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 365
+        },
+        {
+          "label": "1年(包含)-2年",
+          "rate_display": "0.30%",
+          "rate": 0.003,
+          "minimum_holding_days_inclusive": 365,
+          "maximum_holding_days_exclusive": 730
+        },
+        {
+          "label": "2年以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 730,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 730,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 730,
+      "buy_confirm_timing": "T+1日",
+      "sell_confirm_timing": "T+1日",
+      "sell_arrival_timing": "T+3日",
+      "fund_name": "华宝医疗ETF联接A",
+      "position_bucket": "卫星仓",
+      "sleeve": "cn_medical_satellite",
+      "fund_type": "国内医疗",
+      "observed_at": "2026-10-22T19:05:42+08:00"
+    },
+    {
+      "fund_code": "539003",
+      "fund_name": "建信富时100指数(QDII)A人民币",
+      "position_bucket": "核心仓",
+      "sleeve": "uk_broad_core",
+      "fund_type": "富时100",
+      "minimum_purchase_cny": "1",
+      "channel_fund_type": "股票型",
+      "statutory_first_tier_purchase_fee_rate": 0.012,
+      "discounted_first_tier_purchase_fee_rate": 0.0012,
+      "channel_purchase_discount": "0.1",
+      "management_fee_rate_display": "0.80%",
+      "custodian_fee_rate_display": "0.20%",
+      "sales_service_fee_rate_display": "--",
+      "redemption_fee_tiers": [
+        {
+          "label": "7天以下",
+          "rate_display": "1.50%",
+          "rate": 0.015,
+          "minimum_holding_days_inclusive": 0,
+          "maximum_holding_days_exclusive": 7
+        },
+        {
+          "label": "7天(包含)-30天",
+          "rate_display": "0.75%",
+          "rate": 0.0075,
+          "minimum_holding_days_inclusive": 7,
+          "maximum_holding_days_exclusive": 30
+        },
+        {
+          "label": "30天(包含)-180天",
+          "rate_display": "0.50%",
+          "rate": 0.005,
+          "minimum_holding_days_inclusive": 30,
+          "maximum_holding_days_exclusive": 180
+        },
+        {
+          "label": "180天以上(包含)",
+          "rate_display": "0.00%",
+          "rate": 0.0,
+          "minimum_holding_days_inclusive": 180,
+          "maximum_holding_days_exclusive": null
+        }
+      ],
+      "zero_redemption_fee_min_holding_days": 180,
+      "lowest_redemption_fee_rate": 0.0,
+      "lowest_redemption_fee_min_holding_days": 180,
       "buy_confirm_timing": "T+2日",
       "sell_confirm_timing": "T+2日",
-      "sell_arrival_timing": "T+4日",
-      "observed_at": "2026-08-26T20:07:39+08:00"
+      "sell_arrival_timing": "T+6日",
+      "observed_at": "2026-10-17T13:30:28+08:00"
     }
   ]
 }

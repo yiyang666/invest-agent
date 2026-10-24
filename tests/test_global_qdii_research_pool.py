@@ -26,15 +26,21 @@ class GlobalQdiiResearchPoolTests(unittest.TestCase):
         )
         self.assertFalse(payload["rules"]["real_order_submission_allowed"])
 
-    def test_sync_universe_includes_every_global_qdii_research_fund(self) -> None:
+    def test_sync_universe_includes_global_qdii_unless_explicitly_retired(self) -> None:
         config = load_sync_config(ROOT / "config/fund_data_sync_v1.json")
         resolved = {
             item.fund_code: item.reasons
             for item in resolve_sync_funds(config, workspace_root=ROOT)
         }
         payload = json.loads(POOL_PATH.read_text(encoding="utf-8"))
+        excluded = {item['fund_code']
+                    for item in config['fund_sources'].get('excluded_observation_funds', [])}
 
         for item in payload["funds"]:
+            if item["fund_code"] in excluded:
+                if item["fund_code"] in resolved:
+                    self.assertIn("current_portfolio_position", resolved[item["fund_code"]])
+                continue
             self.assertIn(item["fund_code"], resolved)
             self.assertIn("global_qdii_research_pool", resolved[item["fund_code"]])
 

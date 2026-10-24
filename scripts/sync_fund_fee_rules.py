@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -22,11 +23,13 @@ def _parse_pct(raw: object) -> float | None:
         return None
     if text.endswith("%"):
         try:
-            return round(float(text[:-1]) / 100.0, 6)
+            value = float(text[:-1]) / 100.0
+            return round(value, 6) if math.isfinite(value) and 0 <= value <= 1 else None
         except ValueError:
             return None
     try:
-        return round(float(text), 6)
+        value = float(text)
+        return round(value, 6) if math.isfinite(value) and 0 <= value <= 1 else None
     except ValueError:
         return None
 
@@ -44,12 +47,14 @@ def _parse_redemption_tier(item: dict) -> dict:
     label = str(item.get("time", "")).strip()
     rate_str = str(item.get("rate", "")).strip()
     rate = _parse_pct(rate_str)
+    if rate is None:
+        raise ValueError("unknown redemption fee rate")
     min_days = 0
     max_days: int | None = None
 
-    m_below = re.search(r"^(\d+)(天|个月|月|年)以下", label)
-    m_range = re.search(r"^(\d+)(天|个月|月|年).*?-(\d+)(天|个月|月|年)", label)
-    m_above = re.search(r"^(\d+)(天|个月|月|年)以上", label)
+    m_below = re.fullmatch(r"(\d+)(天|个月|月|年)以下", label)
+    m_range = re.fullmatch(r"(\d+)(天|个月|月|年)\(包含\)-(\d+)(天|个月|月|年)", label)
+    m_above = re.fullmatch(r"(\d+)(天|个月|月|年)以上\(包含\)", label)
     if m_below:
         min_days = 0
         max_days = _to_days(m_below.group(1), m_below.group(2))
@@ -59,11 +64,15 @@ def _parse_redemption_tier(item: dict) -> dict:
     elif m_above:
         min_days = _to_days(m_above.group(1), m_above.group(2))
         max_days = None
+    else:
+        raise ValueError("unrecognized redemption holding period")
+    if max_days is not None and max_days <= min_days:
+        raise ValueError("invalid redemption holding interval")
 
     return {
         "label": label,
         "rate_display": rate_str,
-        "rate": rate if rate is not None else 0.0,
+        "rate": rate,
         "minimum_holding_days_inclusive": min_days,
         "maximum_holding_days_exclusive": max_days,
     }
