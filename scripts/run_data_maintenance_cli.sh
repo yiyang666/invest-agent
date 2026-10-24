@@ -16,23 +16,5 @@ case "${1:-}" in
     ;;
 esac
 
-load_keychain_secret() {
-  local environment_name="$1"
-  local service_name="$2"
-  local secret_value
-  if [[ -n "${(P)environment_name:-}" ]]; then
-    return 0
-  fi
-  secret_value="$(/usr/bin/security find-generic-password -a "${USER}" -s "${service_name}" -w 2>/dev/null || true)"
-  if [[ -n "${secret_value}" ]]; then
-    export "${environment_name}=${secret_value}"
-  fi
-  unset secret_value
-}
-
-load_keychain_secret GUCHACHA_MCP_TOKEN invest-agent-guchacha-mcp
-load_keychain_secret JIN10_MCP_TOKEN invest-agent-jin10-mcp
-
 cd "${project_root}" || exit 1
-exec "${python_executable}" -m invest_agent.automation.maintenance_cli \
-  "$@" --workspace-root "${project_root}"
+exec "${python_executable}" -m invest_agent.market_credentials maintenance "$@"

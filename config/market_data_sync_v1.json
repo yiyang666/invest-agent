@@ -214,7 +214,7 @@
     {
       "job_id": "market_daily_series",
       "cadence": "business_daily",
-      "local_time": "23:35",
+      "local_time": "22:55",
       "commands": [
         {"operation": "publish_fund_proxies", "arguments": {"history": false}},
         {"operation": "collect_guchacha_breadth"},
@@ -244,7 +244,7 @@
       "job_id": "market_weekly_context",
       "cadence": "weekly",
       "weekday": "FR",
-      "local_time": "23:50",
+      "local_time": "22:55",
       "commands": [
         {"operation": "audit_schema"},
         {"operation": "collect_fred", "arguments": {"series": "NFCI", "lookback_days": 120}},
@@ -257,7 +257,7 @@
       "job_id": "market_monthly_context",
       "cadence": "monthly",
       "calendar_day": 2,
-      "local_time": "09:15",
+      "local_time": "22:55",
       "commands": [
         {"tool": "get_index_weight", "arguments": {"index_code": "000016", "limit": 500}},
         {"tool": "get_index_weight", "arguments": {"index_code": "000300", "limit": 500}},
@@ -275,7 +275,7 @@
       "cadence": "quarterly",
       "months": [1, 4, 7, 10],
       "calendar_day": 20,
-      "local_time": "09:30",
+      "local_time": "22:55",
       "commands": [
         {"tool": "get_macro", "arguments": {"indicator": "gdp", "limit": 20}}
       ]

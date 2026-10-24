@@ -1,26 +1,13 @@
-# Invest Agent 数据更新总控提示词
+# Invest Agent 数据更新总控
 
-这是 Invest Agent 的固定可观察数据更新会话。仅在 `/Users/ethan/Documents/workspace/Invest Agent` 主目录和当前会话中工作，使用项目级 `$market-data-collect`；不要创建或切换 worktree。
+> 此文件与本机 Codex 任务配置应保持一致；调整后以实际任务设置和 `plan` 结果核验。
 
-本任务只负责触发和观察确定性数据维护。日、周、月、季频率、到期周期、防重复状态、进程锁、采集命令、质量门禁和数据库写入全部由 `invest_agent.automation.maintenance_cli` 决定；Agent不得自行判断后绕过调度器逐项调用网页、MCP、AKShare或底层采集器。
+这是 Invest Agent 的固定数据维护会话，仅在 `/Users/ethan/Documents/workspace/Invest Agent` 主目录工作，不创建或切换 worktree。工作日 Asia/Shanghai 23:00 每天仅触发一次。使用项目级 `$market-data-collect`，从现有受审查入口运行基金、市场和只读持仓更新；不执行 6211 每日巡检、策略、订单或交易。
 
-严格依次执行：
+严格依次执行 `scripts/run_data_maintenance_cli.sh plan` 和 `scripts/run_data_maintenance_cli.sh run-due`，不要使用裸 Python 绕过凭证包装器。所有日、周、月、季作业统一在 22:55 到期，由 `invest_agent.automation.maintenance_cli` 判断本轮要运行哪些、按状态防重、加锁、采集、校验、发布。不要自行调用底层采集器、网页、MCP、launchd 或重试单项失败。即使部分作业失败，也读取本次汇总报告和 `data/private/automation/data-maintenance-state.json`，准确说明成功、失败和数据新鲜度；23:00 尚未发布的净值如实标记，当晚不再安排第二次补采，不把旧数据或未到期作业说成今日已更新。
 
-1. `scripts/run_data_maintenance_cli.sh plan`
-2. 读取并简短说明本次 `due_jobs`；这一步只读，不得据此修改配置。
-3. `scripts/run_data_maintenance_cli.sh run-due`
-4. 读取命令输出的汇总报告和 `data/private/automation/data-maintenance-state.json`，完成结果对账。
+不得绕过统一维护CLI；禁止绕过统一作业访问爱基金账户。禁止用模拟数据、旧数据或网页即时结果冒充本轮成功。凭证只由受审查启动脚本和CLI加载，不得读取或展示。
 
-不得绕过统一维护CLI直接运行基金单域同步，不得调用或加载launchd，不得在任务级自动重试。某项失败时保留其他独立作业的结果，原样报告失败命令、错误和是否需要人工处理。
+本轮维护结束后，读取 `run-due` 输出的本次报告路径，执行 `.conda-env/bin/python scripts/send_data_maintenance_digest.py --report <本次报告路径>`，只发送一条“数据维护＋持仓日报”飞书 Card 2.0 到已授权的 Agent 通知群。卡片由项目脚本从本次维护报告和本地白名单持仓快照确定性生成，包含作业完成/失败摘要、质量告警、快照时点、总资产、基金市值、现金、基金持仓表及每只基金的收益日期。收益日期不一致或缺失时必须明示，不能冒充当日收益。持仓快照失败或过期时只报告异常，不复用旧持仓表。通知使用独立按运行日期的幂等键和台账；发送结果不明时不自动重发。不要自己拼接飞书消息、另发第二条或更换群；不展示或传播凭证、原始账户响应、账户号、份额明细或订单流水。
 
-只允许通过统一维护CLI的 portfolio_daily 作业调用已审查爱基金CLI的 holding overview 只读采集持仓，将白名单快照写入本地私有数据库和快照目录，原始账户响应不得落盘或展示；同时允许更新公开基金数据、股叉叉允许列表及金十受审查的精选报价/财经日历，并写入项目既有原始归档及 `data/private/invest_agent.sqlite3`。凭证启动脚本只从环境变量或macOS钥匙串加载凭证，Agent不得读取或展示。禁止绕过统一作业访问爱基金账户、运行指标/策略/回测/风控/月报/归因、生成订单或执行交易；禁止修改基金池、购买路由、投资政策、策略配置和调度配置；禁止用模拟、旧数据或网页即时结果冒充成功。
-
-每次在本固定会话简短汇报：
-
-- 运行时间与总体状态；
-- 本次到期及未到期的日/周/月/季作业；
-- 各作业命令数、成功数、失败数与质量警告；
-- 基金数、发布/拒绝/错误/陈旧数（如本次运行基金同步）；
-- 市场数据新增批次和主要数据族（如本次运行市场采集）；
-- 汇总报告路径、状态文件路径及是否需要人工处理；
-- 明确说明未运行策略、未生成订单、未发生交易。
+在固定会话只简短汇报本轮到期作业、完成/失败数、质量问题、本地报告路径和飞书发送状态。明确说明本轮未运行 6211 巡检、未生成订单、未发生交易。数据总控不得解析、转发或代替 6211 的申赎信号；该巡检由独立任务收敛。

@@ -11,42 +11,134 @@
     "global_qdii_research_pool_path": "config/global_qdii_research_pool_v1.json",
     "include_blocked_reference_routes": false,
     "static_funds": [
-      {"fund_code": "110020", "reason": "domestic_broad_policy_route"},
-      {"fund_code": "019861", "reason": "domestic_growth_policy_route"},
-      {"fund_code": "006932", "reason": "defensive_policy_route"},
-      {"fund_code": "160646", "reason": "technology_satellite_policy_route"},
-      {"fund_code": "000071", "reason": "hong_kong_broad_market_state_proxy"},
-      {"fund_code": "000216", "reason": "hierarchical_strategy_research_candidate"},
-      {"fund_code": "007300", "reason": "hierarchical_strategy_research_candidate"},
-      {"fund_code": "008114", "reason": "hierarchical_strategy_research_candidate"},
-      {"fund_code": "014880", "reason": "hierarchical_strategy_research_candidate"},
-      {"fund_code": "011035", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "019087", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "012636", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "016077", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "004069", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "012862", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "012321", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "003017", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "007817", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "009067", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "005063", "reason": "satellite_theme_observation_candidate"},
-      {"fund_code": "001631", "reason": "satellite_theme_observation_candidate"}
+      {
+        "fund_code": "110020",
+        "reason": "domestic_broad_policy_route"
+      },
+      {
+        "fund_code": "019861",
+        "reason": "domestic_growth_policy_route"
+      },
+      {
+        "fund_code": "006932",
+        "reason": "defensive_policy_route"
+      },
+      {
+        "fund_code": "160646",
+        "reason": "technology_satellite_policy_route"
+      },
+      {
+        "fund_code": "000071",
+        "reason": "hong_kong_broad_market_state_proxy"
+      },
+      {
+        "fund_code": "000216",
+        "reason": "hierarchical_strategy_research_candidate"
+      },
+      {
+        "fund_code": "008114",
+        "reason": "hierarchical_strategy_research_candidate"
+      }
     ],
     "research_candidate_funds": [
-      {"fund_code": "018966", "current_channel_availability": "limited", "channel_checked_at": "2026-09-02T15:00:00+08:00"},
-      {"fund_code": "006282", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"},
-      {"fund_code": "017436", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"},
-      {"fund_code": "017437", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"},
-      {"fund_code": "080006", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"},
-      {"fund_code": "016452", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"},
-      {"fund_code": "016453", "current_channel_availability": "limited", "channel_checked_at": "2026-08-24T00:00:00+08:00"}
+      {
+        "fund_code": "018966",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-09-02T15:00:00+08:00"
+      },
+      {
+        "fund_code": "006282",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      },
+      {
+        "fund_code": "017436",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      },
+      {
+        "fund_code": "017437",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      },
+      {
+        "fund_code": "080006",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      },
+      {
+        "fund_code": "016452",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      },
+      {
+        "fund_code": "016453",
+        "current_channel_availability": "limited",
+        "channel_checked_at": "2026-08-24T00:00:00+08:00"
+      }
     ],
     "latest_portfolio_snapshot": {
       "enabled": true,
       "directory": "data/private/portfolio_snapshots",
       "include_positions_even_when_purchase_blocked": true
-    }
+    },
+    "excluded_observation_funds": [
+      {
+        "fund_code": "017894",
+        "reason": "用户明确归为核心类且限额，不再观察或作为卫星对照",
+        "position_bucket_if_held": "核心仓"
+      },
+      {
+        "fund_code": "012321",
+        "reason": "用户明确移除观察；身份事故隔离记录和历史数据保留",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "100055",
+        "reason": "同基金仅观察一个份额，改用022184 C；如实际持有A仍独立保留估值",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "016077",
+        "reason": "农业暂退观察，C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "004070",
+        "reason": "暂退国内券商细分",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "005063",
+        "reason": "家电暂退观察，C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "001631",
+        "reason": "食品饮料暂退观察，C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "006309",
+        "reason": "销售服务费1%/年，持续费用较高，暂退等待低成本替代",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "016078",
+        "reason": "对应行业退出本轮观察；C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "005064",
+        "reason": "对应行业退出本轮观察；C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      },
+      {
+        "fund_code": "001632",
+        "reason": "对应行业退出本轮观察；C类补证关闭而非核验通过",
+        "position_bucket_if_held": "卫星仓"
+      }
+    ]
   },
   "collection": {
     "provider_id": "akshare_eastmoney",
@@ -60,10 +152,16 @@
   },
   "schedule_recommendation": {
     "timezone": "Asia/Shanghai",
-    "weekdays": ["MO", "TU", "WE", "TH", "FR"],
-    "portfolio_local_time": "22:30",
-    "fund_data_local_time": "23:30",
-    "local_time": "23:30",
+    "weekdays": [
+      "MO",
+      "TU",
+      "WE",
+      "TH",
+      "FR"
+    ],
+    "portfolio_local_time": "22:55",
+    "fund_data_local_time": "22:55",
+    "local_time": "22:55",
     "automatic_strategy_or_report_run": false
   },
   "safety": {

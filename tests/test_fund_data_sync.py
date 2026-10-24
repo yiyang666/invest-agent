@@ -75,6 +75,33 @@ class FundDataSyncTests(unittest.TestCase):
         self.assertIn("fund_watch_catalog", funds["000071"])
         self.assertIn("fund_watch_catalog", funds["008401"])
 
+    def test_retired_observation_overrides_all_legacy_sources(self) -> None:
+        config = self._config("data/private/test-unused.sqlite3")
+        config["fund_sources"]["static_funds"].extend([
+            {"fund_code": code, "reason": "legacy_observation"}
+            for code in ("017894", "012321", "006309", "016077")
+        ])
+        codes = {item.fund_code for item in resolve_sync_funds(config, workspace_root=ROOT)}
+        self.assertFalse({"017894", "012321", "006309", "016077"} & codes)
+        self.assertTrue({"020894", "018897", "012863", "009068", "011036"} <= codes)
+
+    def test_retired_observation_keeps_actual_holdings_in_sync(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            snapshot_directory = Path(directory) / "snapshots"
+            snapshot_directory.mkdir()
+            (snapshot_directory / "held.json").write_text(json.dumps({
+                "as_of": "2026-10-22T21:00:00+08:00",
+                "positions": [{"fund_code": code} for code in ("017894", "012321", "006309", "016077", "020894")],
+            }), encoding="utf-8")
+            config = self._config("data/private/test-unused.sqlite3", snapshots=True)
+            config["fund_sources"]["latest_portfolio_snapshot"]["directory"] = str(
+                snapshot_directory.relative_to(ROOT)
+            )
+            funds = {item.fund_code: item.reasons
+                     for item in resolve_sync_funds(config, workspace_root=ROOT)}
+            for code in ("017894", "012321", "006309", "016077", "020894"):
+                self.assertIn("current_portfolio_position", funds[code])
+
     def test_held_fund_remains_in_universe_when_purchase_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             snapshot_directory = Path(directory) / "snapshots"

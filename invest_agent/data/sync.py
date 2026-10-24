@@ -222,6 +222,17 @@ def resolve_sync_funds(config: Mapping[str, Any], *, workspace_root: Path) -> tu
                 if FUND_CODE_PATTERN.fullmatch(code):
                     reasons.setdefault(code, set()).add("current_portfolio_position")
 
+    exclusions = sources.get("excluded_observation_funds", [])
+    if not isinstance(exclusions, list):
+        raise ValueError("excluded_observation_funds must be a list")
+    for item in exclusions:
+        if not isinstance(item, Mapping) or FUND_CODE_PATTERN.fullmatch(str(item.get("fund_code", ""))) is None:
+            raise ValueError("invalid excluded observation fund")
+        code = str(item["fund_code"])
+        # Observation retirement never stops valuation of an actual holding.
+        if "current_portfolio_position" not in reasons.get(code, set()):
+            reasons.pop(code, None)
+
     return tuple(
         SyncFund(code, tuple(sorted(code_reasons)))
         for code, code_reasons in sorted(reasons.items())
