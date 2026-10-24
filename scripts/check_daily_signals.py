@@ -1,8 +1,4 @@
-"""Check deterministic 6211 strategy signals for daily automation notification.
-
-Outputs machine-readable JSON and human-friendly Markdown cards.
-Can be invoked directly by Codex daily maintenance or external schedulers.
-"""
+"""Read-only 6211 review reminders for the existing nightly notification job."""
 
 from __future__ import annotations
 
@@ -22,156 +18,100 @@ from invest_agent.web.read_model import Dashboard
 def check_daily_signals(root: Path = ROOT) -> dict:
     dashboard = Dashboard(root)
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
-    today = now.date()
-
-    # 1. Evaluate satellite candidate signals & odds ranking
-    satellite_data = dashboard.satellite_industries()
-    routes = satellite_data.get("candidate_routes", [])
-    val_highlights = satellite_data.get("valuation_highlights", {})
-
-    # Sort routes by composite odds score descending
-    def get_score(r: dict) -> float:
-        sig = r.get("signal", {})
-        return float(sig.get("odds_score") or -1.0)
-
-    routes_sorted = sorted(routes, key=get_score, reverse=True)
-
-    stage2_buy = [r for r in routes_sorted if r.get("signal", {}).get("stage") == "stage2_entry_confirmed"]
-    stage1_watch = [r for r in routes_sorted if r.get("signal", {}).get("stage") == "stage1_trough_watch"]
-    overbought_sell = [r for r in routes_sorted if r.get("signal", {}).get("stage") == "overbought_alert"]
-
-    # 2. Check A-share Core Deep-Value Boost signal (ERP >= 6.15%)
-    erp_pct = float(val_highlights.get("csi300_erp_pct") or 0.0)
-    core_boost_ready = erp_pct >= 6.15
-
-    # 3. Check Month-End Window (25~28th)
-    is_month_end_window = 25 <= today.day <= 28
-    is_month_intra_window = today.day <= 24
-
-    # 4. Synthesize action cards
-    action_required = False
-    action_type = "none"
-    alerts: list[dict] = []
-
-    if stage2_buy:
-        action_required = True
-        action_type = "satellite_buy_stage2"
-        top2 = stage2_buy[:2]
-        for idx, r in enumerate(top2, 1):
-            sig = r.get("signal", {})
-            alerts.append({
-                "category": "买入信号 · 卫星二阶段企稳",
-                "priority": f"第1优先级 (竞价排名 #{idx})",
-                "fund_code": r["fund_code"],
-                "fund_name": r["fund_name"],
-                "theme": r.get("theme", ""),
-                "action": "从活期宝钱包 T+0 直购",
-                "suggested_amount_cny": 1000.0,
-                "odds_score": sig.get("odds_score"),
-                "reason": (
-                    f"60日回撤 {sig.get('dd_60d_pct')}%，谷底RSI {sig.get('min_rsi_60d')} 出清，"
-                    f"右侧反弹 +{sig.get('rebound_from_trough_pct')}% 企稳确认！赔率打分 {sig.get('odds_score')} 分"
-                ),
-            })
-
-    if overbought_sell:
-        action_required = True
-        action_type = "satellite_profit_lock"
-        for r in overbought_sell:
-            sig = r.get("signal", {})
-            alerts.append({
-                "category": "止盈信号 · 卫星高位收割",
-                "priority": "止盈风控",
-                "fund_code": r["fund_code"],
-                "fund_name": r["fund_name"],
-                "theme": r.get("theme", ""),
-                "action": "赎回 50% 份额归集至短债/活期宝",
-                "odds_score": sig.get("odds_score"),
-                "reason": (
-                    f"触发过热或高位回撤预警（当前RSI {sig.get('rsi_13')}，距谷底反弹 +{sig.get('rebound_from_trough_pct')}%）。"
-                    "请核验持有天数是否满足免赎期（≥7天或≥30天），锁定利润！"
-                ),
-            })
-
-    if core_boost_ready and not action_required:
-        action_required = True
-        action_type = "core_deep_value_boost"
-        alerts.append({
-            "category": "买入信号 · A股核心大底暴击",
-            "priority": "第1.5优先级 (极值低估)",
-            "fund_code": "110020 / 009051",
-            "fund_name": "易方达沪深300(60%) + 华宝红利(40%)",
-            "action": "从40%机动池发车一次性申购",
-            "suggested_amount_cny": 1000.0,
-            "reason": (
-                f"沪深300 ERP 达 {erp_pct}% ≥ 6.15% 极值大底区，美股QDII额度受限保持日定投，"
-                "A股核心无额度限制，建议动用机动资金暴击加码！"
-            ),
+    trial = dashboard.trial_6211()
+    satellite = dashboard.satellite_industries()
+    routes = satellite.get("candidate_routes", [])
+    events = []
+    stage1_count = 0
+    for route in routes:
+        signal = route.get("signal") or {}
+        if signal.get("status") != "ready":
+            continue
+        try:
+            nav_date = date.fromisoformat(str(signal.get("nav_date")))
+        except ValueError:
+            continue
+        if not 0 <= (now.date() - nav_date).days <= 7:
+            continue
+        stage = signal.get("stage")
+        if stage == "stage1_trough_watch":
+            stage1_count += 1
+        if stage not in {"stage2_entry_confirmed", "overbought_alert"}:
+            continue
+        events.append({
+            "kind": "low_rebound_observation" if stage == "stage2_entry_confirmed" else "high_volatility_observation",
+            "fund_code": route.get("fund_code"),
+            "fund_name": route.get("fund_name"),
+            "nav_date": signal.get("nav_date"),
+            "research_score": signal.get("odds_score"),
+            "rsi_13": signal.get("rsi_13"),
         })
+    events.sort(key=lambda item: (item["kind"], -(item["research_score"] or 0), item["fund_code"] or ""))
+    stage2_count = sum(event["kind"] == "low_rebound_observation" for event in events)
+    overbought_count = sum(event["kind"] == "high_volatility_observation" for event in events)
+    month_end_review = 25 <= now.day <= 28
+    review_required = bool(events) or month_end_review
+    alerts = [
+        {
+            "category": "卫星入场观察" if event["kind"] == "low_rebound_observation" else "高位观察（先核对持仓）",
+            "fund_code": event["fund_code"],
+            "fund_name": event["fund_name"],
+            "reason": "低位回升观察" if event["kind"] == "low_rebound_observation" else "短期偏热观察",
+            "nav_date": event["nav_date"],
+        }
+        for event in events
+    ]
+    if month_end_review:
+        alerts.append({"category": "月末资金复核", "reason": "核对渠道定投实扣、在途与可用余额，再研究防御仓缺口。"})
 
-    if is_month_end_window and not action_required:
-        action_required = True
-        action_type = "month_end_collection"
-        alerts.append({
-            "category": "月度例行 · 月末缓冲归集窗口 (25~28日)",
-            "priority": "月末归集",
-            "action": "钱包常留 ¥1,200 活期宝缓冲垫，多余资金配置黄金(000216)与短债(006932)",
-            "reason": "当月核心定投扣款已基本完成，全月仅此一次检查钱包结余并归集短债，自然躺满30天免赎期。",
-        })
-
-    # Generate Feishu / Notification Markdown Card
-    card_lines = []
-    if action_required:
-        card_lines.append(f"🚨 **【6211 投资策略 · 交易信号预警】** ({today})")
-        card_lines.append("")
-        for a in alerts:
-            card_lines.append(f"**[{a['category']}]** · {a.get('fund_code', '')} {a.get('fund_name', '')}")
-            card_lines.append(f"• **建议操作**：{a['action']}" + (f" (建议 ¥{a['suggested_amount_cny']})" if "suggested_amount_cny" in a else ""))
-            card_lines.append(f"• **触发依据**：{a['reason']}")
-            card_lines.append("")
-        card_lines.append("⚠️ **执行提示**：遵循《AGENTS.md》安全门禁，系统绝不自动扣款。请在会话中回复确认或在同花顺App手动执行。")
+    lines = [
+        f"{'🚨' if review_required else '✅'} 【6211 人工复核观察】{now.date().isoformat()}",
+        f"研究规格 {trial.get('strategy_id', 'cashflow_6211')}@{trial.get('version', '未知')}；注册状态：{'研究候选' if trial.get('registered') else '未登记'}。",
+        "此为申赎人工复核提醒；回测中的固定金额和赎回比例不是当前账户的订单建议。",
+    ]
+    if events:
+        for event in events:
+            label = "低位回升" if event["kind"] == "low_rebound_observation" else "短期偏热"
+            lines.append(
+                f"- {label}：{event['fund_code']} {event['fund_name']}；"
+                f"净值日 {event['nav_date']}；研究评分 {event['research_score']}；RSI13 {event['rsi_13']}。"
+            )
+        lines.append("请核对真实持仓、持有批次、在途、可用预算、当前费率与风险后，再决定是否手动申赎。")
     else:
-        window_name = "月末归集窗口 (25~28日)" if is_month_end_window else "月内机动待命期 (1~24日)"
-        card_lines.append(f"✅ **【6211 每日巡检正常 · 无需人工操作】** ({today})")
-        card_lines.append(f"• **当前阶段**：{window_name}")
-        card_lines.append(f"• **卫星观察池**：共 {len(routes)} 只候选（{len(stage1_watch)} 只入坑观察中，0 只触发右侧反弹）")
-        top_name = f"{routes_sorted[0]['fund_code']} {routes_sorted[0]['fund_name']}" if routes_sorted else "无"
-        top_score = routes_sorted[0].get("signal", {}).get("odds_score") if routes_sorted else "—"
-        card_lines.append(f"• **赔率榜首**：{top_name}（{top_score}分，等企稳）")
-        card_lines.append(f"• **大势估值**：沪深300 ERP {erp_pct}%（定投实际扣款情况以渠道记录为准）")
-        card_lines.append("• **资金状态**：请核对活期宝可用余额；本巡检不确认扣款或资金到账。")
-
-    markdown_message = "\n".join(card_lines)
-
+        lines.append("当前无需额外复核的卫星净值观察事件。")
+    if month_end_review:
+        lines.append("- 月末资金复核：核对渠道实际扣款及钱包可用余额，再研究债券和黄金缺口；本脚本不推断剩余可用金额。")
+    lines.append("v2.1 规格含防僵尸、同赛道去重、单只7.5%上限、二档止盈与三合一清仓；本巡检未逐项执行这些账户级规则，不能以“无观察事件”判断“无申赎信号”。")
+    lines.append("当前仅是候选净值观察与月末提醒；未核对实际持仓、持有批次、历史止盈、可用预算、实时渠道费用或防御仓调整，不计算订单金额或份额。")
     return {
         "as_of": now.isoformat(),
-        "date": today.isoformat(),
-        "action_required": action_required,
-        "action_type": action_type,
+        "date": now.date().isoformat(),
+        "strategy_id": trial.get("strategy_id"),
+        "strategy_version": trial.get("version"),
+        "registration_mode": trial.get("mode"),
+        "signal_scope": "observation_only_not_complete_v2_1_execution",
+        "review_required": review_required,
+        "action_required": review_required,
+        "action_type": "manual_review" if review_required else "none",
         "alerts": alerts,
-        "stage2_count": len(stage2_buy),
-        "stage1_count": len(stage1_watch),
-        "overbought_count": len(overbought_sell),
-        "erp_pct": erp_pct,
-        "markdown_message": markdown_message,
+        "stage2_count": stage2_count,
+        "stage1_count": stage1_count,
+        "overbought_count": overbought_count,
+        "events": events,
+        "markdown_message": "\n".join(lines),
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Check 6211 daily signals")
-    parser.add_argument("--json", action="store_true", help="Print json output only")
-    parser.add_argument("--notify-only-on-action", action="store_true", help="Exit with code 0 without output if no action required")
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Check 6211 manual review reminders")
+    parser.add_argument("--json", action="store_true", help="Print JSON output")
+    parser.add_argument("--notify-only-on-review", action="store_true", help="Print only when observations need human review")
+    parser.add_argument("--notify-only-on-action", action="store_true", help="Print only when review is required")
     args = parser.parse_args()
-
-    res = check_daily_signals()
-
-    if args.notify_only_on_action and not res["action_required"]:
-        sys.exit(0)
-
-    if args.json:
-        print(json.dumps(res, ensure_ascii=False, indent=2))
-    else:
-        print(res["markdown_message"])
+    result = check_daily_signals()
+    if (args.notify_only_on_action or args.notify_only_on_review) and not result["review_required"]:
+        return
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else result["markdown_message"])
 
 
 if __name__ == "__main__":

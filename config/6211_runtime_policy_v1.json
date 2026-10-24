@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "policy_id": "6211_runtime_2026_10_24_v2_3_1_decoupled_gold",
+  "strategy_version": "2.3.1",
+  "wallet_buffer_target_cny": 1200,
+  "core_ac_shared_cap": false,
+  "satellite_pool_path": "config/satellite_observation_pool_v2.json",
+  "satellite_pool_size": 19,
+  "satellite_research_scoring_enabled": true,
+  "minimum_nav_observations": 201,
+  "maximum_nav_age_calendar_days": 7,
+  "maximum_erp_age_calendar_days": 4,
+  "satellite_trade_advice_allowed": true,
+  "v2_3_right_side_trend_protection": true,
+  "v2_3_ma20_trailing_and_30d_stop": true,
+  "v2_3_erp_coupled_non_core_and_stage1_preload": true,
+  "v2_3_1_gold_decoupled_from_satellite": true,
+  "automatic_trading_allowed": false,
+  "basis": "用户确认冻结并激活 6211 v2.3.1（黄金彻底解耦独立运作 + 客观右侧趋势保护 + MA20均线跟踪止盈与满30天破位断腕 + 40%非核心仓ERP三态耦合12/15/20%卫星上限与10~35%动态短债 + Stage-1左侧预装弹药），保持advisory_only人工确认执行。"
+}
