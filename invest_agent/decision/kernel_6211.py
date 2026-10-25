@@ -24,6 +24,7 @@ from invest_agent.strategies.cashflow_6211 import (
     evaluate_satellite_fund_signal,
     evaluate_satellite_position_lifecycle,
     evaluate_v23_dynamic_non_core_regime,
+    satellite_theme_group_v233,
 )
 from invest_agent.web.core_dca_service import CoreDcaService
 from invest_agent.web.read_model import Dashboard
@@ -412,18 +413,30 @@ def evaluate_daily_kernel_6211(
     today = now.date()
     dashboard = Dashboard(root)
     runtime_policy = dashboard.json("config/6211_runtime_policy_v1.json", {})
-    active_version = str(runtime_policy.get("strategy_version") or "2.3.2")
+    active_version = str(runtime_policy.get("strategy_version") or "2.3.3")
+    is_v233 = active_version not in {"2.3.0", "2.3.1", "2.3.2"}
+    max_concurrent_sat_positions = int(runtime_policy.get("max_concurrent_satellite_positions", 3))
     theme_map = dict(SAT_THEME_MAP)
     pool = dashboard.json("config/satellite_observation_pool_v2.json", {})
-    separate_directions = {"020894":"robotics_cni", "014881":"robotics_csi",
-        "012863":"battery", "009068":"new_energy_vehicle",
-        "019088":"rare_metals", "011036":"rare_earth"}
-    for route in pool.get("routes", []):
-        code = route["fund_code"]
-        key = separate_directions.get(code, route.get("group_id", code))
-        theme_map[code] = key
-        if route.get("fund_family_id"):
-            theme_map[route["fund_family_id"]] = key
+    if is_v233:
+        for code_k, theme_v in list(theme_map.items()):
+            theme_map[code_k] = satellite_theme_group_v233(code_k, theme_v)
+        for route in pool.get("routes", []):
+            code = route["fund_code"]
+            key = satellite_theme_group_v233(code, route.get("group_id", code))
+            theme_map[code] = key
+            if route.get("fund_family_id"):
+                theme_map[route["fund_family_id"]] = key
+    else:
+        separate_directions = {"020894":"robotics_cni", "014881":"robotics_csi",
+            "012863":"battery", "009068":"new_energy_vehicle",
+            "019088":"rare_metals", "011036":"rare_earth"}
+        for route in pool.get("routes", []):
+            code = route["fund_code"]
+            key = separate_directions.get(code, route.get("group_id", code))
+            theme_map[code] = key
+            if route.get("fund_family_id"):
+                theme_map[route["fund_family_id"]] = key
     identities = FundIdentityRegistry(root)
     state_store = Kernel6211StateStore(root)
     runtime_state = state_store.load_state()
@@ -507,8 +520,23 @@ def evaluate_daily_kernel_6211(
     # beyond the capped recent_orders preview. Missing evidence blocks actions.
     month_sat_triggered_codes, trade_evidence_error = _satellite_purchase_evidence(tr, today, snap_as_of, theme_map)
     month_sat_triggered_themes = {theme_map[c] for c in month_sat_triggered_codes}
+    pending_buy_sat_codes = {
+        str(o.get("fund_code"))
+        for o in recent_orders
+        if isinstance(o, dict)
+        and str(o.get("fund_code")) in theme_map
+        and ("买" in str(o.get("trade_type", "")) or "申购" in str(o.get("trade_type", "")))
+        and "确认成功" not in str(o.get("status", ""))
+        and "撤" not in str(o.get("status", ""))
+        and "失败" not in str(o.get("status", ""))
+    }
+    active_held_sat_codes = {
+        p["fund_code"]
+        for p in held_satellites
+        if float(p.get("market_value") or 0) >= 50.0
+    } | pending_buy_sat_codes
     # Also include currently held satellites in theme deduplication
-    held_sat_themes = {theme_map[p["fund_code"]] for p in held_satellites if p["fund_code"] in theme_map and float(p.get("market_value") or 0) >= 50.0}
+    held_sat_themes = {theme_map[c] for c in active_held_sat_codes if c in theme_map}
 
     sat_data = dashboard.satellite_industries()
     val_highlights = sat_data.get("valuation_highlights", {})
@@ -538,6 +566,8 @@ def evaluate_daily_kernel_6211(
         stage1_pit_count=len(stage1_pit_routes),
         month_sat_buys_used=len(month_sat_triggered_codes),
         is_post_sweep_window=(today.day >= 25),
+        active_satellite_positions_count=len(active_held_sat_codes),
+        max_concurrent_satellite_positions=max_concurrent_sat_positions,
         strategy_version=active_version,
     )
 
@@ -690,8 +720,16 @@ def evaluate_daily_kernel_6211(
         if code in month_sat_triggered_codes:
             eliminated_candidates.append({"fund_code": code, "fund_name": route["fund_name"], "score": score, "filter_reason": "本月已申购过该标的 (单月单只限1次)"})
             continue
-        if theme_key in month_sat_triggered_themes or theme_key in held_sat_themes:
-            eliminated_candidates.append({"fund_code": code, "fund_name": route["fund_name"], "score": score, "filter_reason": f"同赛道 ({theme_key}) 已持有或本月已买"})
+        if theme_key in month_sat_triggered_themes or (theme_key in held_sat_themes and code not in active_held_sat_codes):
+            eliminated_candidates.append({"fund_code": code, "fund_name": route["fund_name"], "score": score, "filter_reason": f"同赛道或孪生高相关组 ({theme_key}) 已持有或本月已买"})
+            continue
+        if is_v233 and code not in active_held_sat_codes and len(active_held_sat_codes) >= max_concurrent_sat_positions:
+            eliminated_candidates.append({
+                "fund_code": code,
+                "fund_name": route["fund_name"],
+                "score": score,
+                "filter_reason": f"已达卫星并发持仓上限 (最多同时持有 {max_concurrent_sat_positions} 只，当前已占 {len(active_held_sat_codes)} 只)",
+            })
             continue
         if held_val >= single_sat_cap_cny and total_assets > 0:
             eliminated_candidates.append({"fund_code": code, "fund_name": route["fund_name"], "score": score, "filter_reason": f"已达单只 {v23_regime['sat_single_cap_pct']}% 上限 (¥{single_sat_cap_cny:.0f})"})
@@ -717,11 +755,12 @@ def evaluate_daily_kernel_6211(
             "channel_daily_cap_cny": float(ch_max),
         })
 
-    # Sort descending by sniper score, then deduplicate same theme, then cap at remaining monthly slots (max 2/month)
+    # Sort descending by sniper score, then deduplicate same theme, then cap at remaining monthly slots (max 2/month) and concurrent cap (max 3 held)
     raw_candidates.sort(key=lambda x: (-x["score"], x["fund_code"]))
     remaining_monthly_slots = max(0, 2 - len(month_sat_triggered_codes))
     selected_satellites = []
     seen_themes_today: set[str] = set()
+    projected_active_sat_codes: set[str] = set(active_held_sat_codes)
 
     for cand in raw_candidates:
         th = cand["theme_key"]
@@ -733,6 +772,14 @@ def evaluate_daily_kernel_6211(
                 "filter_reason": f"同赛道去重：被更高分同赛道标的淘汰 ({th})",
             })
             continue
+        if is_v233 and cand["fund_code"] not in projected_active_sat_codes and len(projected_active_sat_codes) >= max_concurrent_sat_positions:
+            eliminated_candidates.append({
+                "fund_code": cand["fund_code"],
+                "fund_name": cand["fund_name"],
+                "score": cand["score"],
+                "filter_reason": f"超出卫星并发持仓 {max_concurrent_sat_positions} 只硬上限（今日已优先入选更高分新标的）",
+            })
+            continue
         if len(selected_satellites) >= remaining_monthly_slots:
             eliminated_candidates.append({
                 "fund_code": cand["fund_code"],
@@ -742,6 +789,7 @@ def evaluate_daily_kernel_6211(
             })
             continue
         seen_themes_today.add(th)
+        projected_active_sat_codes.add(cand["fund_code"])
         selected_satellites.append(cand)
 
     if selected_satellites and sat_cap_room_cny >= 100.0:
@@ -761,6 +809,8 @@ def evaluate_daily_kernel_6211(
                 month_sat_buys_used=len(month_sat_triggered_codes),
                 sniper_score=c["score"],
                 channel_daily_cap_cny=c["channel_daily_cap_cny"],
+                active_satellite_positions_count=len(active_held_sat_codes),
+                max_concurrent_satellite_positions=max_concurrent_sat_positions,
                 strategy_version=active_version,
             )
             desired_per_fund.append(
@@ -973,7 +1023,7 @@ def evaluate_daily_kernel_6211(
         else:
             warnings.append({"code": "fund_identity_blocked", "message": f"{instruction['fund_code']}：{identity['reason']}；本项建议已阻断。"})
     instructions = checked_instructions
-    active_version = str(runtime_policy.get("strategy_version") or "2.3.2")
+    active_version = str(runtime_policy.get("strategy_version") or "2.3.3")
     summary = {
         "satellite_scoring": {"enabled": sat_data.get("research_scoring_enabled", False),
             "revision": sat_data.get("scoring_revision"),
@@ -1004,6 +1054,8 @@ def evaluate_daily_kernel_6211(
             "month": today.strftime("%Y-%m"),
             "sat_buys_used": len(month_sat_triggered_codes),
             "sat_buys_limit": 2,
+            "active_sat_positions_count": len(active_held_sat_codes),
+            "max_concurrent_sat_positions": max_concurrent_sat_positions,
             "sat_triggered_codes": sorted(month_sat_triggered_codes),
             "sat_triggered_themes": sorted(month_sat_triggered_themes),
             "sat_total_cap_pct": v23_regime["sat_total_cap_pct"],
@@ -1066,7 +1118,7 @@ def render_kernel_markdown(summary: dict) -> str:
         f"- **本月剩余核心定投预留**：**¥{acct['reserved_for_remaining_dca_cny']:,.2f}**（今日待扣 ¥{dca['today_unpaid_cny']:,.2f} ＋ 后续 {dca['remaining_trading_days_after_today']} 个交易日/含 {dca['remaining_thursdays_after_today']} 个周四共 ¥{dca['remaining_after_today_cny']:,.2f}）",
         f"- **活期宝可动用机动池**：**¥{acct['discretionary_wallet_cny']:,.2f}**（常设资金垫目标 ¥{acct['wallet_buffer_target_cny']:,.0f}，超垫净结余 ¥{acct['excess_above_buffer_cny']:,.2f}）",
         f"- **四仓当前水位**：核心 **{sl['core']['weight_pct']}%** (¥{sl['core']['value_cny']:,.2f}) ｜ 短债 **{sl['bond']['weight_pct']}%** (¥{sl['bond']['value_cny']:,.2f}) ｜ 黄金 **{sl['gold']['weight_pct']}%** (¥{sl['gold']['value_cny']:,.2f}) ｜ 卫星 **{sl['satellite']['weight_pct']}%** (¥{sl['satellite']['value_cny']:,.2f})",
-        f"- **v2.3 三态耦合门禁**：{mr.get('erp_regime_label', '中性态')} ｜ 本月已触发 {ms['sat_buys_used']}/{ms['sat_buys_limit']} 次 ｜ {sat_cap_pct:.0f}% 卫星总上限 ¥{ms['sat_total_cap_15pct_cny']:,.0f} ｜ {single_cap_pct:.1f}% 单只上限 ¥{ms['sat_single_cap_7_5pct_cny']:,.0f} ｜ Stage-1 左侧坑 {ms.get('stage1_pit_count', 0)} 只",
+        f"- **v2.3 三态耦合门禁**：{mr.get('erp_regime_label', '中性态')} ｜ 本月已触发 {ms['sat_buys_used']}/{ms['sat_buys_limit']} 次 ｜ 并发持仓 {ms.get('active_sat_positions_count', 0)}/{ms.get('max_concurrent_sat_positions', 3)} 只 ｜ {sat_cap_pct:.0f}% 卫星总上限 ¥{ms['sat_total_cap_15pct_cny']:,.0f} ｜ {single_cap_pct:.1f}% 单只上限 ¥{ms['sat_single_cap_7_5pct_cny']:,.0f} ｜ Stage-1 左侧坑 {ms.get('stage1_pit_count', 0)} 只",
         "",
         "### 二、 今日建议与观察（须按渠道记录人工复核）",
     ]

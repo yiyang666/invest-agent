@@ -698,8 +698,11 @@ class Dashboard:
 
     def trial_6211(self):
         """Expose the recorded research contract without promoting it to execution."""
-        spec_path = "strategies/specs/cashflow_6211_v2_3_2.json"
+        spec_path = "strategies/specs/cashflow_6211_v2_3_3.json"
         spec = self.json(spec_path)
+        if spec is None:
+            spec_path = "strategies/specs/cashflow_6211_v2_3_2.json"
+            spec = self.json(spec_path)
         if spec is None:
             spec_path = "strategies/specs/cashflow_6211_v2_3_1.json"
             spec = self.json(spec_path)

@@ -9,7 +9,7 @@ from invest_agent.strategies.cashflow_6211 import (
     evaluate_satellite_fund_signal,
     evaluate_satellite_position_lifecycle, evaluate_satellite_profit_taking,
     evaluate_v23_dynamic_non_core_regime,
-    satellite_rsi_targets, satellite_trough_recovery_targets,
+    satellite_rsi_targets, satellite_theme_group_v233, satellite_trough_recovery_targets,
 )
 
 
@@ -584,7 +584,7 @@ class Cashflow6211Tests(unittest.TestCase):
         self.assertTrue(stop_30d["should_redeem"])
         self.assertEqual(stop_30d["action"], "unharvested_30d_ma20_breakdown_stop")
 
-        # 3) Module 3 + 4: ERP-coupled dynamic non-core regime + Stage-1 proactive ammo preload
+        # 3) Module 3 + 4: ERP-coupled dynamic non-core regime + Stage-1 proactive ammo preload (v2.3.3 Focused 2800/2000/1500 & v2.3.2 2200/1600/1200)
         reg_cheap = evaluate_v23_dynamic_non_core_regime(
             total_assets_cny=70000.0,
             erp_pct=6.15,
@@ -598,16 +598,59 @@ class Cashflow6211Tests(unittest.TestCase):
             stage1_pit_count=3,
             month_sat_buys_used=0,
             sniper_score=74.0,
-            channel_daily_cap_cny=2500.0,
+            channel_daily_cap_cny=2800.0,
+            active_satellite_positions_count=2,
+            max_concurrent_satellite_positions=3,
         )
         self.assertEqual(reg_cheap["erp_regime"], "high_odds_equity_cheap")
         self.assertEqual(reg_cheap["sat_total_cap_pct"], 20.0)
         self.assertEqual(reg_cheap["sat_single_cap_pct"], 9.0)
         self.assertEqual(reg_cheap["target_gold_pct"], 5.0)
         self.assertEqual(reg_cheap["effective_bond_target_pct"], 15.0)
-        self.assertEqual(reg_cheap["effective_tranche_cny"], 2200.0)
+        self.assertEqual(reg_cheap["effective_tranche_cny"], 2800.0)
+        self.assertTrue(reg_cheap["new_satellite_slot_available"])
         self.assertTrue(reg_cheap["should_preload_ammo"])
         self.assertGreater(reg_cheap["recommended_preload_redeem_cny"], 0.0)
+
+        # When 3 concurrent satellite slots are already full, Stage-1 preload is paused in v2.3.3
+        reg_slots_full = evaluate_v23_dynamic_non_core_regime(
+            total_assets_cny=70000.0,
+            erp_pct=6.15,
+            gold_rsi_13=55.0,
+            gold_above_ma200=False,
+            current_satellite_value_cny=3500.0,
+            current_bond_value_cny=18000.0,
+            matured_free_bond_cny=18000.0,
+            discretionary_wallet_cny=1300.0,
+            wallet_buffer_target_cny=1200.0,
+            stage1_pit_count=3,
+            month_sat_buys_used=0,
+            sniper_score=74.0,
+            channel_daily_cap_cny=2800.0,
+            active_satellite_positions_count=3,
+            max_concurrent_satellite_positions=3,
+        )
+        self.assertFalse(reg_slots_full["new_satellite_slot_available"])
+        self.assertFalse(reg_slots_full["should_preload_ammo"])
+
+        # Backward compatibility check for v2.3.2 (2200 tranche)
+        reg_cheap_v232 = evaluate_v23_dynamic_non_core_regime(
+            total_assets_cny=70000.0,
+            erp_pct=6.15,
+            gold_rsi_13=55.0,
+            gold_above_ma200=False,
+            current_satellite_value_cny=3500.0,
+            current_bond_value_cny=18000.0,
+            matured_free_bond_cny=18000.0,
+            discretionary_wallet_cny=1300.0,
+            wallet_buffer_target_cny=1200.0,
+            stage1_pit_count=3,
+            month_sat_buys_used=0,
+            sniper_score=74.0,
+            channel_daily_cap_cny=2500.0,
+            strategy_version="2.3.2",
+        )
+        self.assertEqual(reg_cheap_v232["effective_tranche_cny"], 2200.0)
 
         reg_exp = evaluate_v23_dynamic_non_core_regime(
             total_assets_cny=70000.0,
@@ -690,6 +733,17 @@ class Cashflow6211Tests(unittest.TestCase):
         )
         self.assertFalse(reg_post_sweep["should_preload_ammo"])
         self.assertEqual(reg_post_sweep["recommended_preload_redeem_cny"], 0.0)
+
+        # 6) v2.3.3 Twin-group deduplication merges >0.92 correlated pairs into 15 orthogonal groups
+        self.assertEqual(satellite_theme_group_v233("014881", "robotics"), "robotics")
+        self.assertEqual(satellite_theme_group_v233("020894", "robotics"), "robotics")
+        self.assertEqual(satellite_theme_group_v233("012863", "new_energy"), "new_energy")
+        self.assertEqual(satellite_theme_group_v233("009068", "new_energy"), "new_energy")
+        self.assertEqual(satellite_theme_group_v233("007301", "semiconductor"), "semiconductor")
+        self.assertEqual(satellite_theme_group_v233("018897", "consumer_electronics"), "semiconductor")
+        self.assertEqual(satellite_theme_group_v233("011036", "rare_metals"), "rare_metals")
+        self.assertEqual(satellite_theme_group_v233("019088", "rare_metals"), "rare_metals")
+        self.assertEqual(satellite_theme_group_v233("007818", "telecom"), "telecom")
 
 
 if __name__ == '__main__':

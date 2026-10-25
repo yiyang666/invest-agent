@@ -849,6 +849,36 @@ def evaluate_satellite_fund_signal(
     }
 
 
+SATELLITE_TWIN_GROUP_OVERRIDES_V233: dict[str, str] = {
+    "007300": "semiconductor",
+    "007301": "semiconductor",
+    "018896": "semiconductor",
+    "018897": "semiconductor",
+    "014880": "robotics",
+    "014881": "robotics",
+    "020893": "robotics",
+    "020894": "robotics",
+    "012862": "new_energy",
+    "012863": "new_energy",
+    "009067": "new_energy",
+    "009068": "new_energy",
+    "011035": "rare_metals",
+    "011036": "rare_metals",
+    "019087": "rare_metals",
+    "019088": "rare_metals",
+}
+
+
+def satellite_theme_group_v233(fund_code: str, group_id: str | None = None) -> str:
+    """Return the orthogonal theme group for v2.3.3 twin-group deduplication (corr > 0.92 merged)."""
+    code = str(fund_code).strip()
+    if code in SATELLITE_TWIN_GROUP_OVERRIDES_V233:
+        return SATELLITE_TWIN_GROUP_OVERRIDES_V233[code]
+    if group_id and str(group_id).strip() == "consumer_electronics":
+        return "semiconductor"
+    return str(group_id).strip() if group_id else code
+
+
 def evaluate_v23_dynamic_non_core_regime(
     *,
     total_assets_cny: float,
@@ -865,9 +895,11 @@ def evaluate_v23_dynamic_non_core_regime(
     sniper_score: float = 0.0,
     channel_daily_cap_cny: float = 1000.0,
     is_post_sweep_window: bool = False,
-    strategy_version: str = "2.3.2",
+    active_satellite_positions_count: int = 0,
+    max_concurrent_satellite_positions: int = 3,
+    strategy_version: str = "2.3.3",
 ) -> dict:
-    """v2.3.2 Scheme 3 (Solid 7.5% Gold Center + ERP-Coupled Satellite/Bond & Closed-Loop Pre-load):
+    """v2.3.3 Focused Satellite & Scheme 3 Non-Core Closed-Loop Regime:
 
     1) ERP-Linked Satellite Cap & Single-Position Cap:
        - Expensive / Low-Odds (ERP <= 5.25%): Sat total cap = 12.0%, single cap = 6.0%
@@ -881,19 +913,22 @@ def evaluate_v23_dynamic_non_core_regime(
          * Month-end cashflow priority fills the 7.5% gap up to `min(available * 60%, ¥1,200, gap)`
            without redeeming short bonds; overheat (>9.0% & RSI>=75) harvests back to 7.5% into short bond.
        - Bond target: max(10.0%, 40.0% - Gold target - Sat actual/target), hard floor = 10.0%
-    3) Score-Tiered Tranche Sizing (bounded by route channel daily cap):
-       - ERP >= 5.80% and sniper_score >= 72.0 -> desired ¥2,200
-       - sniper_score >= 66.0                  -> desired ¥1,600
-       - otherwise                             -> desired ¥1,200
-       - Effective single-day buy is bounded by `channel_daily_cap_cny` (e.g., ¥1,000 on QDII C-shares)
-    4) Stage-1 Proactive Ammo Pre-load (T+2 Bond Redemption Bridge, paused during/after month-end sweep):
-       - When `not is_post_sweep_window`, `stage1_pit_count >= 2` AND `month_sat_buys_used < 2`,
-         target tactical cash is `min(2500, sat_remaining_room_cny)`.
+    3) Focused Satellite Concentration & Score-Tiered Tranche Sizing (v2.3.3 Plan A + Plan B):
+       - At most `max_concurrent_satellite_positions = 3` concurrent active satellite positions (> ¥50 or pending).
+       - Orthogonal twin-group deduplication (`corr > 0.92` merged across robotics, new_energy, rare_metals, semiconductor/consumer_electronics).
+       - v2.3.3 Score-tiered tranches (bounded by route channel daily cap):
+         * ERP >= 5.80% and sniper_score >= 72.0 -> desired ¥2,800 (v2.3.2: ¥2,200)
+         * sniper_score >= 66.0                  -> desired ¥2,000 (v2.3.2: ¥1,600)
+         * otherwise                             -> desired ¥1,500 (v2.3.2: ¥1,200)
+    4) Stage-1 Proactive Ammo Pre-load (T+2 Bond Redemption Bridge, paused during/after month-end sweep or when 3 slots full):
+       - When `not is_post_sweep_window`, `stage1_pit_count >= 2`, `month_sat_buys_used < 2`, and `< 3` active satellite positions,
+         target tactical cash is `min(2800, sat_remaining_room_cny)` (v2.3.2: `2500`).
        - If discretionary_wallet_cny falls short by >= ¥300, proactively redeem matured (0-fee)
          006932 short bond down to the 10.0% bond floor before Stage-2 triggers.
     """
     denom = max(1.0, float(total_assets_cny))
     sat_weight_pct = (current_satellite_value_cny / denom) * 100.0
+    is_v233 = strategy_version not in {"2.3.0", "2.3.1", "2.3.2"}
 
     if erp_pct is not None and erp_pct >= 5.80:
         erp_regime = "high_odds_equity_cheap"
@@ -926,7 +961,7 @@ def evaluate_v23_dynamic_non_core_regime(
             target_gold_pct = 7.5
             gold_regime_label = "趋势持有态 (目标 7.5%)"
     else:
-        # v2.3.2 Scheme 3 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
+        # v2.3.2 / v2.3.3 Scheme 3 Decoupled Gold: Gold target is 100% determined by its own trend (MA200) and RSI13,
         # completely independent of A-share ERP and satellite allocations.
         if gold_rsi_13 >= 75.0 or not gold_above_ma200:
             target_gold_pct = 5.0
@@ -949,15 +984,28 @@ def evaluate_v23_dynamic_non_core_regime(
     sat_single_cap_cny = round(total_assets_cny * (sat_single_cap_pct / 100.0), 2)
     sat_remaining_room_cny = round(max(0.0, sat_total_cap_cny - current_satellite_value_cny), 2)
 
-    if erp_pct is not None and erp_pct >= 5.80 and sniper_score >= 72.0:
-        desired_tranche_cny = 2200.0
-        tranche_tier_label = "高赔率重锤档 (¥2,200)"
-    elif sniper_score >= 66.0:
-        desired_tranche_cny = 1600.0
-        tranche_tier_label = "中高分增强档 (¥1,600)"
+    if is_v233:
+        if erp_pct is not None and erp_pct >= 5.80 and sniper_score >= 72.0:
+            desired_tranche_cny = 2800.0
+            tranche_tier_label = "高赔率重锤档 (¥2,800)"
+        elif sniper_score >= 66.0:
+            desired_tranche_cny = 2000.0
+            tranche_tier_label = "中高分增强档 (¥2,000)"
+        else:
+            desired_tranche_cny = 1500.0
+            tranche_tier_label = "标准基础档 (¥1,500)"
+        preload_cap_cny = 2800.0
     else:
-        desired_tranche_cny = 1200.0
-        tranche_tier_label = "标准基础档 (¥1,200)"
+        if erp_pct is not None and erp_pct >= 5.80 and sniper_score >= 72.0:
+            desired_tranche_cny = 2200.0
+            tranche_tier_label = "高赔率重锤档 (¥2,200)"
+        elif sniper_score >= 66.0:
+            desired_tranche_cny = 1600.0
+            tranche_tier_label = "中高分增强档 (¥1,600)"
+        else:
+            desired_tranche_cny = 1200.0
+            tranche_tier_label = "标准基础档 (¥1,200)"
+        preload_cap_cny = 2500.0
 
     effective_tranche_cny = round(min(desired_tranche_cny, float(channel_daily_cap_cny)), 2)
 
@@ -966,15 +1014,18 @@ def evaluate_v23_dynamic_non_core_regime(
         min(float(matured_free_bond_cny), max(0.0, float(current_bond_value_cny) - bond_floor_cny)),
         2,
     )
+    new_satellite_slot_available = int(active_satellite_positions_count) < int(max_concurrent_satellite_positions)
+    slot_ok_for_preload = new_satellite_slot_available if is_v233 else True
     should_preload_ammo = False
     recommended_preload_redeem_cny = 0.0
     if (
         not is_post_sweep_window
+        and slot_ok_for_preload
         and stage1_pit_count >= 2
         and month_sat_buys_used < 2
         and sat_remaining_room_cny >= 200.0
     ):
-        target_ammo_cny = min(2500.0, sat_remaining_room_cny)
+        target_ammo_cny = min(preload_cap_cny, sat_remaining_room_cny)
         available_tactical_ammo = max(0.0, float(discretionary_wallet_cny))
         shortfall_ammo = round(max(0.0, target_ammo_cny - available_tactical_ammo), 2)
         if shortfall_ammo >= 300.0 and redeemable_bond_above_floor_cny >= 200.0:
@@ -1002,6 +1053,9 @@ def evaluate_v23_dynamic_non_core_regime(
         "effective_tranche_cny": effective_tranche_cny,
         "tranche_tier_label": tranche_tier_label,
         "stage1_pit_count": int(stage1_pit_count),
+        "active_satellite_positions_count": int(active_satellite_positions_count),
+        "max_concurrent_satellite_positions": int(max_concurrent_satellite_positions),
+        "new_satellite_slot_available": new_satellite_slot_available,
         "should_preload_ammo": should_preload_ammo,
         "recommended_preload_redeem_cny": recommended_preload_redeem_cny,
         "redeemable_bond_above_floor_cny": redeemable_bond_above_floor_cny,

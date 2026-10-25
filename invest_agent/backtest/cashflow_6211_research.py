@@ -22,6 +22,7 @@ from invest_agent.metrics.fund import load_nav_series
 from invest_agent.metrics.rsi import simple_rsi
 from invest_agent.backtest.local_research import calculate_path_metrics
 from invest_agent.backtest.subscription_engine import CashContribution
+from invest_agent.strategies.cashflow_6211 import satellite_theme_group_v233
 from scripts.sync_fund_fee_rules import _parse_redemption_tier
 
 D = Decimal
@@ -594,6 +595,7 @@ class Ledger:
         - v2_3_mod1_mod2_entry_exit: Module 1 + Module 2 (MA20 Trailing Profit Lock + 30d Unharvested Breakdown Stop)
         - v2_3_static_20_bond: Module 1 + Module 2 + Static 20% Bond Ceiling
         - v2_3_dynamic_coupled: Module 1 + Module 2 + Module 3 (ERP-Coupled 12%/15%/20% Sat Cap + 10%~35% Dynamic Bond + Stage-1 Proactive Ammo Pre-load)
+        - v2_3_3_focused_satellite: v2.3.2 Scheme 3 + Plan A (Max 3 Concurrent Satellite Positions & Twin-Group Deduplication) + Plan B (Focused 1500/2000/2800 Score-Tiered Tranches)
         """
         selected_routes = self.inputs.routes
         watchlist_path = self.inputs.root / "config/satellite_industry_watchlist_v1.json"
@@ -603,17 +605,35 @@ class Ledger:
             for r in wl.get("candidate_routes", []):
                 ms = (r.get("channel") or {}).get("maximum_single_purchase_cny")
                 watchlist_caps[r["fund_code"]] = D(str(ms)) if ms else D("100000")
-        enable_mod2 = variant in {"v2_3_mod1_mod2_entry_exit", "v2_3_static_20_bond", "v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
+        is_v233_focused = variant == "v2_3_3_focused_satellite"
+        enable_mod2 = variant in {
+            "v2_3_mod1_mod2_entry_exit",
+            "v2_3_static_20_bond",
+            "v2_3_dynamic_coupled",
+            "v2_3_1_dynamic_coupled",
+            "v2_3_2_dynamic_coupled",
+            "v2_3_3_focused_satellite",
+        }
         enable_static_20 = variant == "v2_3_static_20_bond"
-        enable_dynamic_coupled = variant in {"v2_3_dynamic_coupled", "v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
-        is_v231_or_v232 = variant in {"v2_3_1_dynamic_coupled", "v2_3_2_dynamic_coupled"}
-        is_v232_scheme3 = variant == "v2_3_2_dynamic_coupled"
+        enable_dynamic_coupled = variant in {
+            "v2_3_dynamic_coupled",
+            "v2_3_1_dynamic_coupled",
+            "v2_3_2_dynamic_coupled",
+            "v2_3_3_focused_satellite",
+        }
+        is_v231_or_v232 = variant in {
+            "v2_3_1_dynamic_coupled",
+            "v2_3_2_dynamic_coupled",
+            "v2_3_3_focused_satellite",
+        }
+        is_v232_scheme3 = variant in {"v2_3_2_dynamic_coupled", "v2_3_3_focused_satellite"}
         decouple_gold_from_sat = is_v231_or_v232
+        daily_cap_ceiling = D(2800) if is_v233_focused else D(2500)
         self.route_daily_caps = {
             c: (
                 D(1000)
                 if not (enable_dynamic_coupled or enable_static_20)
-                else min(D(2500), watchlist_caps.get(c, D(1000)))
+                else min(daily_cap_ceiling, watchlist_caps.get(c, D(1000)))
             )
             for c in selected_routes
         }
@@ -700,6 +720,13 @@ class Ledger:
                 sat_single_cap_pct = D("0.075")
 
             # --- SATELLITE STAGE-1 & STAGE-2 EVALUATION (Module 1) ---
+            pending_sat_codes = {o["code"] for o in self.orders if o["side"] == "buy" and o["code"] in selected_routes}
+            held_sat_codes = {c for c in selected_routes if vals[c] > D(50)} | pending_sat_codes
+            held_groups = (
+                {satellite_theme_group_v233(c, selected_routes[c].get("group_id")): c for c in held_sat_codes}
+                if is_v233_focused
+                else {}
+            )
             candidates = []
             stage1_pit_count = 0
             for c, st in stats.items():
@@ -710,9 +737,18 @@ class Ledger:
                     stage1_pit_count += 1
                 if c in self.month_codes or not is_pit:
                     continue
-                group = direction(selected_routes[c])
+                group = (
+                    satellite_theme_group_v233(c, selected_routes[c].get("group_id"))
+                    if is_v233_focused
+                    else direction(selected_routes[c])
+                )
                 if group in self.month_directions:
                     continue
+                if is_v233_focused:
+                    if group in held_groups and c not in held_sat_codes:
+                        continue
+                    if c not in held_sat_codes and len(held_sat_codes) >= 3:
+                        continue
                 if not rebound_min <= st["rebound"] <= .12 or st["rsi"] > 55:
                     continue
                 if not (st["cur"] >= st["ma5"] or st["ma5"] >= st["ma10"] or st["rsi"] >= st["min_rsi"] + 5):
@@ -735,8 +771,16 @@ class Ledger:
                     break
                 if group in self.month_directions:
                     continue
+                if is_v233_focused:
+                    if group in held_groups and c not in held_sat_codes:
+                        continue
+                    if c not in held_sat_codes and len(held_sat_codes) >= 3:
+                        continue
                 ch_cap = watchlist_caps.get(c, D(1000))
-                if enable_dynamic_coupled or enable_static_20:
+                if is_v233_focused:
+                    base_tranche = D(2800) if (raw_score >= 72 and erp is not None and erp >= 5.80) else D(2000) if raw_score >= 66 else D(1500)
+                    desired = min(base_tranche, ch_cap)
+                elif enable_dynamic_coupled or enable_static_20:
                     base_tranche = D(2200) if (raw_score >= 72 and erp is not None and erp >= 5.80) else D(1600) if raw_score >= 66 else D(1200)
                     desired = min(base_tranche, ch_cap)
                 else:
@@ -747,6 +791,9 @@ class Ledger:
                 if amount >= 100 and self.submit_buy(c, amount, when, "satellite_entry"):
                     self.month_codes.add(c)
                     self.month_directions.add(group)
+                    held_sat_codes.add(c)
+                    if is_v233_focused:
+                        held_groups[group] = c
                     satval += amount
                     self.replenish_buffer(when)
                 elif amount < 100 and room >= 100 and candidates:
@@ -754,10 +801,11 @@ class Ledger:
 
             # --- STAGE-1 PROACTIVE AMMO PRE-LOAD (Module 3 T+2 Bridge) ---
             preload_window_ok = (when.day < 25 and not self.month_swept) if is_v232_scheme3 else True
-            if enable_dynamic_coupled and preload_window_ok and len(self.month_codes) < 2 and stage1_pit_count >= 2:
+            slot_ok_for_preload = (len(held_sat_codes) < 3) if is_v233_focused else True
+            if enable_dynamic_coupled and preload_window_ok and slot_ok_for_preload and len(self.month_codes) < 2 and stage1_pit_count >= 2:
                 sat_room = max(ZERO, total * sat_total_cap_pct - satval)
                 if sat_room >= 500:
-                    target_ammo = min(D(2500), sat_room)
+                    target_ammo = min(D(2800) if is_v233_focused else D(2500), sat_room)
                     bond_excess = max(ZERO, vals.get("006932", ZERO) - total * D("0.10"))
                     reload_need = min(bond_excess, max(ZERO, target_ammo - self.satellite_cash(when)))
                     if reload_need >= 300:

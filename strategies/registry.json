@@ -436,6 +436,39 @@
         "target_allocation_authority": false,
         "order_intent_generation_allowed": false
       }
+    },
+    {
+      "strategy_id": "cashflow_6211",
+      "strategy_version": "2.3.3",
+      "role": "research_candidate",
+      "lifecycle_status": "implemented",
+      "mode": "research_only",
+      "spec": {
+        "path": "strategies/specs/cashflow_6211_v2_3_3.json",
+        "sha256": "a9433bdcb65a9be453fce4ddf951bb953c713240e2438662c1662c98ac61847d"
+      },
+      "evidence": {
+        "status": "converged_v2_3_3_focused_satellite_manual_trial_backtest",
+        "disposition": "display_current_trial_with_human_broker_execution_only",
+        "primary_report_path": "strategies/proposals/cashflow_6211_converged_v2_3_3_review.md",
+        "primary_report_sha256": "53888f96386283cf693e78ac74587aa29a9c78e3a92f424a285e79687e8b8367",
+        "historical_visibility": "historical_visibility_assumed",
+        "prospective_oos": "less_than_12_months",
+        "manual_operation": "user_executes_broker_trades_after_review"
+      },
+      "gates": {
+        "data_quality": "historical_research_only",
+        "backtest": "seven_way_v2_3_3_focused_satellite_19_c_pool_comparison_complete",
+        "risk": "max_3_concurrent_satellites_twin_group_dedup_1500_2000_2800_tranches_scheme3_gold_active",
+        "production_approved": false,
+        "execution_enabled": false
+      },
+      "decision_permissions": {
+        "include_as_research_evidence": true,
+        "advisory_signal_allowed": true,
+        "target_allocation_authority": false,
+        "order_intent_generation_allowed": false
+      }
     }
   ]
 }
