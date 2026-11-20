@@ -139,27 +139,6 @@ tail -n 50 data/private/automation/data-maintenance.stderr.log
 
 历史净值缺少可信公告时点时，结果固定标记 `historical_visibility_assumed / research_only`。组合风险是“当前权重倒放”的代理，不是账户真实历史收益。
 
-## 月度研究流水线
-
-```bash
-.conda-env/bin/python -m invest_agent.decision.pipeline_cli \
-  --config config/monthly_research_pipeline_v1.json \
-  --workspace-root .
-```
-
-流水线成功并生成当月新 Manifest 后，可用一页结论查看现状、风险、行动草案与理由：
-
-```bash
-.conda-env/bin/python -m invest_agent.decision.brief_cli \
-  --manifest data/private/reports/<当月新manifest>.json --workspace-root .
-```
-
-默认配置仍是 2026 年 8 月历史样例；不得直接当作本月决策。生成当月新产物前，需刷新只读账户快照、核验净值和产品规则，并使用新的运行 ID 与不可变输出路径。一页入口会拒绝跨月或哈希不匹配的报告。
-
-流水线依次生成决策包、证据报告、自然语言解释和一致性验收，最后才发布Manifest。任一阶段失败则不发布；它不联网、不自动定时、不生成订单。
-
-每次新运行必须使用新鲜快照、最新本地数据、新月份运行ID和新的不可变输出路径。快照或市场数据超过3个日历日、策略哈希漂移或唯一631权威失效时，流水线失败关闭。
-
 ## 当前能力边界
 
 已具备：真实只读账户、本地基金与市场数据、统一多频率维护、风险指标、研究回测、策略注册、证据报告、QDII可购路由容量、费用感知的调整草案、持久化逐笔批准与受控申购，以及确定性归因和策略生命周期评价。

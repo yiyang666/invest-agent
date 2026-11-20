@@ -99,31 +99,23 @@
 
 `invest_agent.strategies.cli`当前提供：
 
-- `dca-plan`：目标缺口定投、三次扣款、限额多日/跨月队列；
-- `trend-rs-signal`：新增资金趋势与相对强弱研究信号；
-- `drawdown-add-signal`：回撤预算加仓研究信号。
+- `dca-plan`：631基准（`dca_baseline@1.5.0`）目标缺口定投、三次扣款、限额多日/跨月队列。
 
 `invest_agent.backtest.cli`当前提供：
 
 - 场外语义：`subscriptions`、`valuations`、`local-dca-research`；
 - 稳健性：`sensitivity-matrix`、`rolling-windows`、`candidate-compare`；
-- 既有策略比较：`trend-robustness`、`drawdown-compare`、`drawdown-robustness`、`sleeve-drawdown-compare`；
-- 公平比较：`pair-cashflow-compare`、`same-universe-compare`。
+- 公平比较：`pair-cashflow-compare`。
+
+6211 研究回测由 `invest_agent.backtest.cashflow_6211_research` 及 `scripts/run_6211_buffer_research.py`、`scripts/run_6211_pool_research.py`、`scripts/export_v2_3_3_dynamic_6211.py` 提供。
 
 引擎显式模拟申购费、T+确认、在途现金、份额、单位净值估值、分红、限额、共享额度、多路由和跨月队列。它没有通用高频、杠杆、衍生品或任意卖出择时引擎。
-
-`scripts/research_cashflow_6211.py` 是独立离线研究入口：核心每月3000元仅作对照假设，管理预算0/1000/2000；比较核心红利、卫星5%/10%与RSI新增资金准入。复用事件引擎，预算只进入防御与卫星缺口；不预测实际高级定投金额，不包含赎回，不接入Web或真实执行。规格与证据见 `strategies/proposals/cashflow_6211_protocol_v0_2_0.md`，结果保持 `research_only`。
 
 ### 2.4 风控、决策与报告CLI
 
 - `invest_agent.risk.cli stress`：确定性压力情景与组合风险否决；
-- `invest_agent.decision.cli validate-registry/build`：验证策略注册表并组合时点信号；
-- `monthly_cli`：生成非执行月度决策包；
-- `report_cli`：生成证据绑定的JSON/Markdown研究报告；
-- `explanation_cli`：生成并验收不篡改数字的解释；
-- `pipeline_cli`：按“决策包→报告→解释→验收→Manifest”运行离线流水线；
-- `brief_cli`：从当月已通过且哈希匹配的 Manifest/报告生成一页结论；
-- `replay_cli`、`closure_cli`：安全故障重放与阶段审计。
+- `invest_agent.decision.cli validate-registry/build`：验证策略注册表（仅 `dca_baseline@1.5.0` 与 `cashflow_6211@2.3.3`）并组合时点信号；
+- `scripts/run_6211_daily_kernel.py`：6211 每日人工复核内核，输出清单与早报素材，不生成订单。
 
 ### 2.5 批准、交易和规则核验
 
@@ -146,8 +138,7 @@
 - `sleeves`：单期Brinson配置、选择、交互效应；
 - `waterfall`：运行前冻结的策略消融瀑布；
 - `lifecycle`：继续观察、阻断、修订、风险否决或人工评审。
-- `buy-only-sleeves`：对无赎回、无期末在途的研究回测做袖套终值损益与现金守恒审计；不冒充多期Brinson或袖套TWR；
-- `traffic-light-events`：只读冻结月度信号和本地累计净值，计算其后1/3/6个月相对防御资产表现；未来收益只用于评价，不能回填信号。
+- `buy-only-sleeves`：对无赎回、无期末在途的研究回测做袖套终值损益与现金守恒审计；不冒充多期Brinson或袖套TWR。
 
 资产池或长期权重变化只能标记为`total_policy_outcome`；只有同资产、同路线和同现金流控制下的增量才可标记为`signal_effect`。
 

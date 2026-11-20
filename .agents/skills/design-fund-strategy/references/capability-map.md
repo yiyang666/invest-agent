@@ -67,9 +67,8 @@
 
 ## 当前显式硬编码边界
 
-- `backtest.local_research` 识别 `target_gap`、`new_money_trend_rs`、`drawdown_budget_add`、`sleeve_drawdown_recovery`、`satellite_traffic_light` 和 `satellite_inverse_volatility` 等已有模式；仍不是任意策略DSL。
-- `decision.monthly` 逐个构造四个已有策略信号。
-- `decision.reporting` 固定了四个策略标签和载荷解释。
+- `backtest.local_research` 只识别 `fixed_weights`、`target_gap`、`revalidated_target_gap` 和 `broker_core_residual`（6211）模式；仍不是任意策略DSL。
+- 注册表只保留 `dca_baseline@1.5.0` 与 `cashflow_6211@2.3.3`；旧月度决策流水线已移除，新策略需自行接入。
 - `approval.drafts` 要求唯一 `dca_baseline` 目标权威。
 - 当前研究引擎没有通用赎回/全组合轮动路径；新策略默认只管理新增资金。
 
