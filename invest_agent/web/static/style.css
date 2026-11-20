@@ -70,3 +70,15 @@
 @media(max-width:1000px){.two-track-grid{grid-template-columns:1fr}.recon-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.recon-mini-grid{grid-template-columns:1fr}.collapsible-head{padding:15px 16px;flex-direction:column;align-items:flex-start}.collapsible-body{padding:0 16px 16px}.collapsible-badges{justify-content:flex-start}}
 
+
+/* Five workspaces with lightweight secondary navigation. */
+.workspace-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px;padding:5px;background:#e9efec;border-radius:10px;width:fit-content;max-width:100%}
+.workspace-tabs button{padding:9px 15px;background:transparent;color:#617970;border:0;font-size:13px;box-shadow:none;white-space:nowrap;flex:0 0 auto}
+.workspace-tabs button[aria-current="page"],.workspace-tabs button[aria-pressed="true"]{background:white;color:#176a55;box-shadow:0 1px 4px #173c2c12}
+.entry-list{display:grid;gap:0}.entry-list>button,.entry-list>div{padding:17px 0;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.entry-list>:last-child{border-bottom:0}.entry-list strong,.entry-list small{display:block}.entry-list small{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.7}.entry-list code{white-space:normal;overflow-wrap:anywhere}
+.secondary-panel>summary{cursor:pointer;color:#537369;font-size:13px}.secondary-panel[open]>summary{margin-bottom:20px}
+#access-info a{color:var(--green);overflow-wrap:anywhere}.workspace-tabs~.intro{padding:18px 22px}.workspace-tabs~.intro h2{font-size:18px}
+@media(max-width:750px){.workspace-tabs{display:flex;width:100%;overflow:visible}.workspace-tabs button{flex:0 0 auto;padding:9px 12px}aside nav button{min-width:96px}.grid{grid-template-columns:1fr}}
+
+.workspace-tabs button:hover{background:#f7fbf9;color:#176a55}

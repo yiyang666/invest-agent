@@ -232,6 +232,36 @@ class WebBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             make_handler(Path('.'), allowed_tailnet_host='0.0.0.0')
 
+    def test_local_ssh_and_explicit_magicdns_hosts_share_the_same_service(self):
+        handler = make_handler(Path('.'), self.credential_store, self.aijijin_onboarding,
+            allowed_tailnet_host='100.125.188.43', allowed_tailnet_name='mini.test-tail.ts.net')
+        for host in ('127.0.0.1:8765', 'localhost:37533', '127.0.0.1:18765',
+                     '100.125.188.43:8765', 'mini.test-tail.ts.net:8765'):
+            self.assertIn(b'200 OK', self.request('/api/access', host=host,
+                origin='http://' + host, handler=handler))
+        self.assertIn(b'403', self.request('/api/access', host='other.test-tail.ts.net', handler=handler))
+        self.assertIn(b'403', self.request('/api/access', host='mini.test-tail.ts.net',
+                                          origin='http://attacker.example', handler=handler))
+        with self.assertRaises(ValueError):
+            make_handler(Path('.'), allowed_tailnet_name='attacker.example')
+
+    def test_private_access_config_is_explicit_and_login_service_is_loopback_only(self):
+        from invest_agent.web.access import read_access_config
+        from scripts.install_local_web_service import service_config
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(read_access_config(root), {})
+            (root / 'data/private').mkdir(parents=True)
+            path = root / 'data/private/web_access.json'
+            path.write_text('{"tailnet_ip":"100.125.188.43"}')
+            self.assertEqual(read_access_config(root)['tailnet_ip'], '100.125.188.43')
+            path.write_text('{"tailnet_ip":"8.8.8.8"}')
+            with self.assertRaises(ValueError):
+                read_access_config(root)
+            args = service_config(root)['ProgramArguments']
+            self.assertNotIn('0.0.0.0', args)
+            self.assertTrue(service_config(root)['KeepAlive'])
+
     def test_market_refresh_is_exact_reviewed_action(self):
         completed = subprocess.CompletedProcess([], 0)
         with patch('invest_agent.web.server.subprocess.run', return_value=completed) as run:

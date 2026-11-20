@@ -1,5 +1,5 @@
 'use strict';
-let coreDcaState=null, coreDcaDraft=[], kernelJournal={run:null,actions:[]};
+let coreDcaState=null, coreDcaDraft=[], kernelJournal={run:null,actions:[]}, coreDcaEvidenceRevision='';
 const coreDcaCadence={daily:'每个可扣款日',weekly:'每周',monthly:'每月'};
 
 // Collapsible module state management
@@ -40,13 +40,15 @@ function coreDcaRender(){
 }
 
 async function coreDcaMount(){
-  if(coreDcaState){coreDcaDraw();return;}
+  if(coreDcaState&&coreDcaEvidenceRevision===dataRevision){coreDcaDraw();return;}
   try{
     const [response,journalResponse]=await Promise.all([fetch('/api/core-dca'),fetch('/api/kernel-6211/actions')]);
     if(!response.ok||!journalResponse.ok)throw Error();
+    const preserveDraft=coreDcaState&&!coreDcaState.locked;
     coreDcaState=await response.json();
     kernelJournal=await journalResponse.json();
-    coreDcaDraft=coreDcaState.plans.map(p=>({...p}));
+    if(!preserveDraft)coreDcaDraft=coreDcaState.plans.map(p=>({...p}));
+    coreDcaEvidenceRevision=dataRevision;
     coreDcaDraw();
   }catch(error){
     const root=document.querySelector('#core-dca-root');
@@ -498,7 +500,7 @@ function kernelPanel(){
       ${metric('账户有效总资产',`¥ ${money(acct.total_assets_cny)}`,`基金 ¥${money(acct.fund_value_cny)} + 活期宝 ¥${money(acct.effective_wallet_cash_cny)}`)}
       ${metric('本月剩余定投预留',`¥ ${money(acct.reserved_for_remaining_dca_cny)}`,`今日待扣 ¥${money(dca.today_unpaid_cny)} + 后续 ${dca.remaining_trading_days_after_today||0} 个交易日`)}
       ${metric('活期宝可动用机动池',`¥ ${money(acct.discretionary_wallet_cny)}`,`常设缓冲垫 ¥${money(acct.wallet_buffer_target_cny)} · 超垫净结余 ¥${money(acct.excess_above_buffer_cny)}`)}
-      ${metric('卫星当月配额与上限',`${k.monthly_state?.sat_buys_used||0} / ${k.monthly_state?.sat_buys_limit||2} 次`,`15%总上限 ¥${money(k.monthly_state?.sat_total_cap_15pct_cny)} · 7.5%单只 ¥${money(k.monthly_state?.sat_single_cap_7_5pct_cny)}`)}
+      ${metric('卫星当月配额与持仓',`${k.monthly_state?.sat_buys_used||0} / ${k.monthly_state?.sat_buys_limit||2} 次`,`持仓及待确认 ${k.monthly_state?.active_sat_positions_count??'—'}/${k.monthly_state?.max_concurrent_sat_positions??3} 只 · 今日拟新增 ${(k.monthly_state?.proposed_new_sat_codes||[]).length} 只；月度次数重置，已有持仓跨月保留`)}
     </div>
     <div class="kernel-section-head"><div><h3>当日建议</h3><p class="muted">按内核输出顺序核对全部建议，再登记实际处理情况。</p></div><span class="kernel-progress">已记录 ${insts.filter(i=>i.status!=='pending').length} / ${insts.length} 项</span></div>
     <div class="kernel-action-list">${insts.length?insts.map((i,index)=>{
@@ -532,26 +534,14 @@ function kernelPanel(){
 }
 
 function coreDcaDraw(){
-  const root=document.querySelector('#core-dca-root');
-  if(!root)return;
-  const snap=data?.portfolios?.[0],tr=getTradeReconData(),trial=data?.trial_6211||{};
-  root.innerHTML=`
-    <div class="metrics" style="margin:16px 0 18px">
-      ${metric('持仓快照',date(snap?.as_of),'渠道只读快照；非实时余额')}
-      ${metric('本月交易归档',tr?tr.month:'待采集',tr?`${Number(tr.active_order_count)||0} 笔有效订单`:'扣款与待确认不可核对')}
-      ${metric('核心定投登记',`${coreDcaDraft.length} 项`,coreDcaState?.locked?'🔒 本地计划已锁定':'🔓 本地计划可编辑')}
-      ${metric('策略状态',trial.registered?'已登记研究候选':'未登记','研究观察；交易权限未开放')}
-    </div>
-    ${dcaViewToolbar()}
-    ${rulesPanel()}
-    ${kernelPanel()}
-    ${managedAllocationPanel()}
-    ${tradeReconciliationPanel()}
-    ${satelliteCandidatePanel()}
-    ${coreDcaPlanPanel()}
-    ${satelliteFocusPanel()}
-    ${satelliteIndustryPanel()}
-  `;
+  const root=document.querySelector('#core-dca-root');if(!root)return;
+  if(strategyView==='plans'){
+    root.innerHTML=coreDcaPlanPanel()+tradeReconciliationPanel()+managedAllocationPanel();
+  }else if(strategyView==='satellite'){
+    root.innerHTML=satelliteCandidatePanel()+`<details class="panel secondary-panel"><summary>研究方向与行业背景</summary>${satelliteFocusPanel()}${satelliteIndustryPanel()}</details>`;
+  }else{
+    root.innerHTML=kernelPanel()+`<details class="panel secondary-panel"><summary>策略规则与使用边界</summary>${rulesPanel()}</details>`;
+  }
 }
 
 // Global Event Listeners

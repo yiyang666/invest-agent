@@ -25,13 +25,14 @@ from .backtest_service import BacktestService
 from .core_dca_service import CoreDcaService
 from .checklist_6211_service import Kernel6211Journal
 import importlib
-import ipaddress
+from .access import read_access_config, validate_tailnet_ip, validate_tailnet_name, access_info
 
 STATIC = Path(__file__).parent / "static"
 READ_MODEL_FILE = Path(__file__).parent / "read_model.py"
 
 
-def make_handler(root: Path, credential_store=None, aijijin_onboarding=None, allowed_tailnet_host=None):
+def make_handler(root: Path, credential_store=None, aijijin_onboarding=None, allowed_tailnet_host=None,
+                 allowed_tailnet_name=None, port=8765):
     root = root.resolve()
     model = Dashboard(root)
     backtests = BacktestService(root)
@@ -47,10 +48,9 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None, all
     aijijin_onboarding = aijijin_onboarding or AijijinOnboarding(root)
     allowed_hosts = {"localhost", "127.0.0.1"}
     if allowed_tailnet_host is not None:
-        address = ipaddress.ip_address(allowed_tailnet_host)
-        if address not in ipaddress.ip_network("100.64.0.0/10"):
-            raise ValueError("tailnet host must be a Tailscale IPv4 address")
-        allowed_hosts.add(str(address))
+        allowed_hosts.add(validate_tailnet_ip(allowed_tailnet_host))
+    if allowed_tailnet_name is not None:
+        allowed_hosts.add(validate_tailnet_name(allowed_tailnet_name))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -74,7 +74,10 @@ def make_handler(root: Path, credential_store=None, aijijin_onboarding=None, all
                 return
             url = urlsplit(self.path)
             try:
-                if url.path == "/api/backtests/catalog":
+                if url.path == "/api/access":
+                    payload = access_info(port, allowed_tailnet_host, allowed_tailnet_name)
+                    self.reply(json.dumps(payload, ensure_ascii=False).encode(), "application/json")
+                elif url.path == "/api/backtests/catalog":
                     self.reply(json.dumps(backtests.catalog(), ensure_ascii=False).encode(), "application/json")
                 elif url.path == "/api/backtests":
                     experiment_id = parse_qs(url.query).get("id", [None])[0]
@@ -351,8 +354,12 @@ def main():
     parser.add_argument("--workspace-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--allowed-tailnet-host", help="Tailscale IPv4 allowed through a tailnet-only TCP proxy")
+    parser.add_argument("--allowed-tailnet-name", help="Explicit MagicDNS hostname through the same tailnet proxy")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.workspace_root, allowed_tailnet_host=args.allowed_tailnet_host))
+    config = read_access_config(args.workspace_root.resolve())
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.workspace_root,
+        allowed_tailnet_host=args.allowed_tailnet_host or config.get('tailnet_ip'),
+        allowed_tailnet_name=args.allowed_tailnet_name or config.get('tailnet_name'), port=args.port))
     print(f"Invest Agent: http://127.0.0.1:{args.port}", flush=True)
     try:
         server.serve_forever()
