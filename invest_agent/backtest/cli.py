@@ -25,18 +25,10 @@ from .sensitivity import load_sensitivity_spec, run_sensitivity_matrix
 from .rolling import load_rolling_spec, run_rolling_windows
 from .candidate_compare import load_comparison_spec, run_candidate_comparison
 from .pair_compare import run_pair_cashflow_comparison
-from .same_universe_compare import run_same_universe_comparison
-from .trend_robustness import load_trend_robustness_spec, run_trend_robustness
-from .drawdown_compare import run_drawdown_dual_benchmark
-from .drawdown_robustness import (
-    load_drawdown_robustness_spec,
-    run_drawdown_robustness,
-)
-from .sleeve_drawdown_compare import run_sleeve_drawdown_compare
 from invest_agent.risk.stress import load_stress_spec
 
 
-DEFAULT_SPEC = Path("strategies/specs/dca_baseline_v1.json")
+DEFAULT_SPEC = Path("strategies/specs/dca_baseline_v1_5.json")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,35 +66,6 @@ def build_parser() -> argparse.ArgumentParser:
     candidates.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
     candidates.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
     candidates.add_argument("--output", type=Path)
-    trend_robustness = subparsers.add_parser("trend-robustness")
-    trend_robustness.add_argument("--scenario", type=Path, required=True)
-    trend_robustness.add_argument("--robustness", type=Path, required=True)
-    trend_robustness.add_argument("--stress-spec", type=Path, required=True)
-    trend_robustness.add_argument("--benchmark-scenario", type=Path, required=True)
-    trend_robustness.add_argument("--benchmark-spec", type=Path, required=True)
-    trend_robustness.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
-    trend_robustness.add_argument("--spec", type=Path, required=True)
-    trend_robustness.add_argument("--output", type=Path)
-    drawdown_compare = subparsers.add_parser("drawdown-compare")
-    drawdown_compare.add_argument("--scenario", type=Path, required=True)
-    drawdown_compare.add_argument("--benchmark-scenario", type=Path, required=True)
-    drawdown_compare.add_argument("--benchmark-spec", type=Path, required=True)
-    drawdown_compare.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
-    drawdown_compare.add_argument("--spec", type=Path, required=True)
-    drawdown_compare.add_argument("--output", type=Path)
-    drawdown_robustness = subparsers.add_parser("drawdown-robustness")
-    drawdown_robustness.add_argument("--scenario", type=Path, required=True)
-    drawdown_robustness.add_argument("--robustness", type=Path, required=True)
-    drawdown_robustness.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
-    drawdown_robustness.add_argument("--spec", type=Path, required=True)
-    drawdown_robustness.add_argument("--output", type=Path)
-    sleeve_drawdown = subparsers.add_parser("sleeve-drawdown-compare")
-    sleeve_drawdown.add_argument("--scenario", type=Path, required=True)
-    sleeve_drawdown.add_argument("--benchmark-scenario", type=Path, required=True)
-    sleeve_drawdown.add_argument("--benchmark-spec", type=Path, required=True)
-    sleeve_drawdown.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
-    sleeve_drawdown.add_argument("--spec", type=Path, required=True)
-    sleeve_drawdown.add_argument("--output", type=Path)
     pair_compare = subparsers.add_parser("pair-cashflow-compare")
     pair_compare.add_argument("--candidate-scenario", type=Path, required=True)
     pair_compare.add_argument("--benchmark-scenario", type=Path, required=True)
@@ -110,32 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
     pair_compare.add_argument("--benchmark-spec", type=Path, required=True)
     pair_compare.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
     pair_compare.add_argument("--output", type=Path)
-    same_universe = subparsers.add_parser("same-universe-compare")
-    same_universe.add_argument("--candidate-scenario", type=Path, required=True)
-    same_universe.add_argument("--control-scenario", type=Path, required=True)
-    same_universe.add_argument("--spec", type=Path, required=True)
-    same_universe.add_argument("--protocol", type=Path, required=True)
-    same_universe.add_argument("--db", type=Path, default=Path("data/private/invest_agent.sqlite3"))
-    same_universe.add_argument("--output", type=Path)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command == "same-universe-compare":
-            spec_bytes = args.spec.read_bytes()
-            protocol_bytes = args.protocol.read_bytes()
-            payload = run_same_universe_comparison(
-                database=args.db,
-                candidate_scenario=load_research_scenario(args.candidate_scenario),
-                control_scenario=load_research_scenario(args.control_scenario),
-                strategy_spec=json.loads(spec_bytes),
-                strategy_spec_bytes=spec_bytes,
-                comparison_protocol=json.loads(protocol_bytes),
-                comparison_protocol_bytes=protocol_bytes,
-            )
-        elif args.command == "pair-cashflow-compare":
+        if args.command == "pair-cashflow-compare":
             candidate_spec_bytes = args.candidate_spec.read_bytes()
             benchmark_spec_bytes = args.benchmark_spec.read_bytes()
             payload = run_pair_cashflow_comparison(
@@ -146,55 +90,6 @@ def main(argv: list[str] | None = None) -> int:
                 benchmark_scenario=load_research_scenario(args.benchmark_scenario),
                 benchmark_spec=json.loads(benchmark_spec_bytes),
                 benchmark_spec_bytes=benchmark_spec_bytes,
-            )
-        elif args.command == "sleeve-drawdown-compare":
-            spec_bytes = args.spec.read_bytes()
-            benchmark_spec_bytes = args.benchmark_spec.read_bytes()
-            payload = run_sleeve_drawdown_compare(
-                database=args.db,
-                base_drawdown_scenario=load_research_scenario(args.scenario),
-                sleeve_strategy_spec=json.loads(spec_bytes),
-                sleeve_strategy_spec_bytes=spec_bytes,
-                benchmark_scenario=load_research_scenario(args.benchmark_scenario),
-                benchmark_spec=json.loads(benchmark_spec_bytes),
-                benchmark_spec_bytes=benchmark_spec_bytes,
-            )
-        elif args.command == "drawdown-robustness":
-            spec_bytes = args.spec.read_bytes()
-            payload = run_drawdown_robustness(
-                database=args.db,
-                drawdown_scenario=load_research_scenario(args.scenario),
-                robustness_spec=load_drawdown_robustness_spec(args.robustness),
-                strategy_spec=json.loads(spec_bytes),
-                strategy_spec_bytes=spec_bytes,
-            )
-        elif args.command == "drawdown-compare":
-            spec_bytes = args.spec.read_bytes()
-            benchmark_spec_bytes = args.benchmark_spec.read_bytes()
-            payload = run_drawdown_dual_benchmark(
-                database=args.db,
-                drawdown_scenario=load_research_scenario(args.scenario),
-                drawdown_strategy_spec=json.loads(spec_bytes),
-                drawdown_strategy_spec_bytes=spec_bytes,
-                fixed_benchmark_scenario=load_research_scenario(
-                    args.benchmark_scenario
-                ),
-                fixed_benchmark_strategy_spec=json.loads(benchmark_spec_bytes),
-                fixed_benchmark_strategy_spec_bytes=benchmark_spec_bytes,
-            )
-        elif args.command == "trend-robustness":
-            spec_bytes = args.spec.read_bytes()
-            benchmark_spec_bytes = args.benchmark_spec.read_bytes()
-            payload = run_trend_robustness(
-                database=args.db,
-                trend_scenario=load_research_scenario(args.scenario),
-                robustness_spec=load_trend_robustness_spec(args.robustness),
-                trend_strategy_spec=json.loads(spec_bytes),
-                trend_strategy_spec_bytes=spec_bytes,
-                benchmark_scenario=load_research_scenario(args.benchmark_scenario),
-                benchmark_strategy_spec=json.loads(benchmark_spec_bytes),
-                benchmark_strategy_spec_bytes=benchmark_spec_bytes,
-                stress_spec=load_stress_spec(args.stress_spec),
             )
         elif args.command == "candidate-compare":
             spec_bytes = args.spec.read_bytes()

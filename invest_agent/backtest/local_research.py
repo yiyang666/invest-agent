@@ -23,28 +23,10 @@ from typing import Mapping, Sequence
 from invest_agent.metrics.fund import NavPoint, load_nav_series
 from invest_agent.strategies.dca import (
     InstrumentRoute,
-    build_monthly_allocation,
-    generate_simulated_subscriptions,
-)
-from invest_agent.strategies.trend_rs import (
     build_direct_new_money_allocation,
-    build_new_money_trend_signal,
-)
-from invest_agent.strategies.drawdown_add import (
-    build_drawdown_budget_signal,
-    build_drawdown_monthly_allocation,
-    summarize_drawdown_tier_coverage,
-)
-from invest_agent.strategies.sleeve_drawdown import (
-    build_sleeve_drawdown_allocation,
-    build_sleeve_drawdown_signal,
-)
-from invest_agent.strategies.satellite_traffic_light import (
-    build_satellite_traffic_light_signal,
+    build_monthly_allocation,
     build_state_adjusted_target_gap_allocation,
-)
-from invest_agent.strategies.satellite_risk_budget import (
-    build_satellite_risk_budget_signal,
+    generate_simulated_subscriptions,
 )
 from invest_agent.strategies.cashflow_6211 import (
     build_broker_core_allocation, satellite_rsi_targets,
@@ -68,8 +50,6 @@ RESEARCH_CLASSIFICATION = "counterfactual_research_assumption"
 CENT = Decimal("0.01")
 STATE_AWARE_TARGET_GAP_MODES = {
     "revalidated_target_gap",
-    "satellite_traffic_light",
-    "satellite_inverse_volatility",
     "broker_core_residual",
 }
 
@@ -191,11 +171,6 @@ def _validate_scenario(payload: Mapping[str, object]) -> None:
         "fixed_weights",
         "target_gap",
         "revalidated_target_gap",
-        "new_money_trend_rs",
-        "drawdown_budget_add",
-        "sleeve_drawdown_recovery",
-        "satellite_traffic_light",
-        "satellite_inverse_volatility",
         "broker_core_residual",
     }:
         raise ValueError("unsupported allocation engine mode")
@@ -230,272 +205,8 @@ def _validate_scenario(payload: Mapping[str, object]) -> None:
         *STATE_AWARE_TARGET_GAP_MODES,
     } and len(routes) != len(sleeves):
         raise ValueError(
-            "multi-route sleeves currently support target-gap and satellite traffic-light research only"
+            "multi-route sleeves currently support target-gap research only"
         )
-    if allocation_mode == "new_money_trend_rs":
-        candidates = allocation_engine.get("tactical_candidates")
-        if not isinstance(candidates, Mapping) or not candidates:
-            raise ValueError("trend allocation requires tactical candidates")
-        route_by_sleeve = {
-            str(route["sleeve"]): str(route["fund_code"]) for route in routes
-        }
-        if any(route_by_sleeve.get(str(sleeve)) != str(code) for sleeve, code in candidates.items()):
-            raise ValueError("trend candidates must match configured sleeve routes")
-        fallback = str(allocation_engine.get("fallback_sleeve", ""))
-        if fallback not in sleeves or fallback in candidates:
-            raise ValueError("trend fallback must be a non-candidate routed sleeve")
-        if allocation_engine.get("signal_nav_field") != "accumulated_nav":
-            raise ValueError("trend allocation requires accumulated_nav signals")
-        signal_parameters = allocation_engine.get("signal_parameters", {})
-        if not isinstance(signal_parameters, Mapping):
-            raise ValueError("trend signal_parameters must be an object")
-        allowed_parameters = {
-            "minimum_observations",
-            "medium_return_days",
-            "slow_return_days",
-            "slow_average_observations",
-            "maximum_staleness_days",
-        }
-        if set(signal_parameters) - allowed_parameters:
-            raise ValueError("trend signal_parameters contain unsupported keys")
-        if any(int(value) <= 0 for value in signal_parameters.values()):
-            raise ValueError("trend signal parameters must be positive integers")
-    if allocation_mode == "satellite_traffic_light":
-        satellite_funds = allocation_engine.get("satellite_funds")
-        expected_satellites = {
-            "global_technology_satellite",
-            "semiconductor_satellite",
-            "robotics_satellite",
-            "biotechnology_satellite",
-        }
-        if not isinstance(satellite_funds, Mapping) or set(satellite_funds) != expected_satellites:
-            raise ValueError("satellite traffic-light requires the four frozen theme sleeves")
-        controlled_satellites = allocation_engine.get(
-            "controlled_satellite_sleeves", sorted(expected_satellites)
-        )
-        if (
-            not isinstance(controlled_satellites, list)
-            or not controlled_satellites
-            or len(controlled_satellites) != len(set(controlled_satellites))
-            or set(controlled_satellites) - expected_satellites
-        ):
-            raise ValueError(
-                "controlled satellite sleeves must be a unique non-empty theme subset"
-            )
-        route_by_sleeve = {
-            str(route["sleeve"]): str(route["fund_code"])
-            for route in routes
-            if str(route["sleeve"]) in expected_satellites
-        }
-        if any(
-            route_by_sleeve.get(str(sleeve)) != str(code)
-            for sleeve, code in satellite_funds.items()
-        ):
-            raise ValueError("satellite traffic-light funds must match configured routes")
-        if allocation_engine.get("signal_nav_field") != "accumulated_nav":
-            raise ValueError("satellite traffic-light requires accumulated_nav signals")
-        if allocation_engine.get("released_weight_destination") not in {
-            "cash",
-            "bond_gold_2_to_1",
-        }:
-            raise ValueError("satellite released-weight destination is unsupported")
-        signal_parameters = allocation_engine.get("signal_parameters", {})
-        if not isinstance(signal_parameters, Mapping):
-            raise ValueError("satellite signal_parameters must be an object")
-        allowed_parameters = {
-            "long_average_observations",
-            "momentum_lookback_observations",
-            "minimum_observations",
-            "maximum_staleness_days",
-            "factor_mode",
-            "strategic_floor_multiplier",
-        }
-        if set(signal_parameters) - allowed_parameters:
-            raise ValueError("satellite signal_parameters contain unsupported keys")
-        integer_parameters = allowed_parameters - {
-            "factor_mode",
-            "strategic_floor_multiplier",
-        }
-        if any(
-            int(signal_parameters[key]) <= 0
-            for key in integer_parameters
-            if key in signal_parameters
-        ):
-            raise ValueError("satellite signal parameters must be positive integers")
-        if signal_parameters.get("factor_mode", "dual") not in {
-            "dual",
-            "long_average_only",
-            "momentum_only",
-        }:
-            raise ValueError("satellite factor mode is unsupported")
-        floor_multiplier = Decimal(
-            str(signal_parameters.get("strategic_floor_multiplier", "0"))
-        )
-        if floor_multiplier < 0 or floor_multiplier > 1:
-            raise ValueError(
-                "satellite strategic floor multiplier must be between zero and one"
-            )
-        minimum = int(signal_parameters.get("minimum_observations", 201))
-        required = max(
-            int(signal_parameters.get("long_average_observations", 200)),
-            int(signal_parameters.get("momentum_lookback_observations", 126)) + 1,
-        )
-        if minimum < required:
-            raise ValueError("satellite minimum observations do not cover signal windows")
-    if allocation_mode == "satellite_inverse_volatility":
-        satellite_funds = allocation_engine.get("satellite_funds")
-        expected_satellites = {
-            "global_technology_satellite",
-            "semiconductor_satellite",
-            "robotics_satellite",
-            "biotechnology_satellite",
-        }
-        expected_concentration_group = expected_satellites - {
-            "biotechnology_satellite"
-        }
-        if (
-            not isinstance(satellite_funds, Mapping)
-            or set(satellite_funds) != expected_satellites
-        ):
-            raise ValueError(
-                "satellite inverse volatility requires the four frozen theme sleeves"
-            )
-        route_by_sleeve = {
-            str(route["sleeve"]): str(route["fund_code"])
-            for route in routes
-            if str(route["sleeve"]) in expected_satellites
-        }
-        if any(
-            route_by_sleeve.get(str(sleeve)) != str(code)
-            for sleeve, code in satellite_funds.items()
-        ):
-            raise ValueError(
-                "satellite inverse-volatility funds must match configured routes"
-            )
-        if allocation_engine.get("signal_nav_field") != "accumulated_nav":
-            raise ValueError(
-                "satellite inverse volatility requires accumulated_nav signals"
-            )
-        concentration_group = allocation_engine.get(
-            "concentration_group_sleeves", []
-        )
-        if (
-            not isinstance(concentration_group, list)
-            or set(concentration_group) != expected_concentration_group
-            or len(concentration_group) != len(set(concentration_group))
-        ):
-            raise ValueError(
-                "satellite concentration group must be technology, semiconductor, and robotics"
-            )
-        signal_parameters = allocation_engine.get("signal_parameters", {})
-        if not isinstance(signal_parameters, Mapping):
-            raise ValueError(
-                "satellite inverse-volatility signal_parameters must be an object"
-            )
-        allowed_parameters = {
-            "lookback_return_observations",
-            "minimum_observations",
-            "maximum_staleness_days",
-            "minimum_theme_share",
-            "maximum_theme_share",
-            "concentration_group_cap",
-        }
-        if set(signal_parameters) - allowed_parameters:
-            raise ValueError(
-                "satellite inverse-volatility signal_parameters contain unsupported keys"
-            )
-        if any(
-            int(signal_parameters.get(key, default)) <= 0
-            for key, default in {
-                "lookback_return_observations": 252,
-                "minimum_observations": 253,
-                "maximum_staleness_days": 10,
-            }.items()
-        ):
-            raise ValueError(
-                "satellite inverse-volatility observations and staleness must be positive"
-            )
-        lookback = int(signal_parameters.get("lookback_return_observations", 252))
-        minimum = int(signal_parameters.get("minimum_observations", 253))
-        if minimum < lookback + 1:
-            raise ValueError(
-                "satellite inverse-volatility minimum observations must cover returns"
-            )
-        lower = Decimal(str(signal_parameters.get("minimum_theme_share", "0.15")))
-        upper = Decimal(str(signal_parameters.get("maximum_theme_share", "0.35")))
-        group_cap = Decimal(
-            str(signal_parameters.get("concentration_group_cap", "0.70"))
-        )
-        if not 0 <= lower <= upper <= 1 or not 0 < group_cap < 1:
-            raise ValueError("satellite inverse-volatility bounds are invalid")
-        if lower * 4 > 1 or upper * 4 < 1:
-            raise ValueError("satellite theme bounds cannot sum to one")
-        if lower * 3 > group_cap or upper * 3 < group_cap:
-            raise ValueError("satellite concentration group cap is infeasible")
-        if lower > 1 - group_cap or upper < 1 - group_cap:
-            raise ValueError("satellite diversifier share is infeasible")
-    if allocation_mode == "drawdown_budget_add":
-        composite_funds = allocation_engine.get("composite_funds")
-        composite_weights = allocation_engine.get("composite_weights")
-        if not isinstance(composite_funds, Mapping) or set(composite_funds) != sleeves:
-            raise ValueError("drawdown composite funds must match all routed sleeves")
-        if not isinstance(composite_weights, Mapping) or set(composite_weights) != sleeves:
-            raise ValueError("drawdown composite weights must match all routed sleeves")
-        route_by_sleeve = {
-            str(route["sleeve"]): str(route["fund_code"]) for route in routes
-        }
-        if any(
-            route_by_sleeve.get(str(sleeve)) != str(code)
-            for sleeve, code in composite_funds.items()
-        ):
-            raise ValueError("drawdown composite funds must match configured routes")
-        if sum(
-            (Decimal(str(value)) for value in composite_weights.values()), Decimal("0")
-        ) != Decimal("1"):
-            raise ValueError("drawdown composite weights must sum exactly to 1")
-        if allocation_engine.get("signal_nav_field") != "accumulated_nav":
-            raise ValueError("drawdown allocation requires accumulated_nav signals")
-        signal_parameters = allocation_engine.get("signal_parameters", {})
-        if not isinstance(signal_parameters, Mapping):
-            raise ValueError("drawdown signal_parameters must be an object")
-        allowed_parameters = {
-            "rolling_peak_observations",
-            "minimum_composite_observations",
-            "maximum_staleness_days",
-            "first_threshold",
-            "second_threshold",
-            "third_threshold",
-            "risk_veto_threshold",
-        }
-        if set(signal_parameters) - allowed_parameters:
-            raise ValueError("drawdown signal_parameters contain unsupported keys")
-        variants = {str(profile.get("allocation_variant", "")) for profile in profiles}
-        if variants != {"drawdown_add", "matched_cashflow_631"}:
-            raise ValueError("drawdown research requires strategy and matched-cashflow profiles")
-    if allocation_mode == "sleeve_drawdown_recovery":
-        composite_funds = allocation_engine.get("composite_funds")
-        composite_weights = allocation_engine.get("composite_weights")
-        candidate_funds = allocation_engine.get("candidate_funds")
-        if not isinstance(composite_funds, Mapping) or set(composite_funds) != sleeves:
-            raise ValueError("sleeve drawdown composite funds must match routed sleeves")
-        if not isinstance(composite_weights, Mapping) or set(composite_weights) != sleeves:
-            raise ValueError("sleeve drawdown composite weights must match routed sleeves")
-        if not isinstance(candidate_funds, Mapping) or set(candidate_funds) != {
-            "us_growth", "domestic_growth", "sh_hk_sz_passive_technology_satellite"
-        }:
-            raise ValueError("sleeve drawdown candidate funds must match three growth sleeves")
-        route_by_sleeve = {str(route["sleeve"]): str(route["fund_code"]) for route in routes}
-        if any(route_by_sleeve.get(str(sleeve)) != str(code) for sleeve, code in composite_funds.items()):
-            raise ValueError("sleeve drawdown composite funds must match routes")
-        if any(route_by_sleeve.get(str(sleeve)) != str(code) for sleeve, code in candidate_funds.items()):
-            raise ValueError("sleeve drawdown candidate funds must match routes")
-        if sum((Decimal(str(value)) for value in composite_weights.values()), Decimal("0")) != Decimal("1"):
-            raise ValueError("sleeve drawdown composite weights must sum exactly to 1")
-        variants = {str(profile.get("allocation_variant", "")) for profile in profiles}
-        if variants != {"sleeve_with_broad_fallback", "matched_cashflow_631", "broad_core"}:
-            raise ValueError("sleeve drawdown requires three allocation comparators")
-        if allocation_engine.get("signal_nav_field") != "accumulated_nav":
-            raise ValueError("sleeve drawdown requires accumulated_nav signals")
     distribution = payload.get("distribution_assumption")
     if not isinstance(distribution, Mapping):
         raise ValueError("distribution assumption is required")
@@ -997,62 +708,11 @@ def run_local_dca_research(
     allocation_engine = scenario.get("allocation_engine", {"mode": "target_gap"})
     assert isinstance(allocation_engine, Mapping)
     allocation_mode = str(allocation_engine.get("mode", "target_gap"))
-    trend_candidate_series: dict[str, tuple[str, Sequence[NavPoint]]] = {}
-    drawdown_signal_series: dict[str, tuple[str, Sequence[NavPoint]]] = {}
-    sleeve_candidate_series: dict[str, tuple[str, Sequence[NavPoint]]] = {}
     satellite_signal_series: dict[str, tuple[str, Sequence[NavPoint]]] = {}
-    if allocation_mode == "new_money_trend_rs":
-        tactical_candidates = allocation_engine["tactical_candidates"]
-        assert isinstance(tactical_candidates, Mapping)
-        trend_candidate_series = {
-            str(sleeve): (
-                str(fund_code),
-                load_nav_series(
-                    database,
-                    fund_code=str(fund_code),
-                    provider_id=provider_id,
-                    as_of=end,
-                    nav_field="accumulated_nav",
-                ),
-            )
-            for sleeve, fund_code in tactical_candidates.items()
-        }
-    if allocation_mode == "drawdown_budget_add":
-        composite_funds = allocation_engine["composite_funds"]
-        assert isinstance(composite_funds, Mapping)
-        drawdown_signal_series = {
-            str(sleeve): (
-                str(fund_code),
-                load_nav_series(
-                    database,
-                    fund_code=str(fund_code),
-                    provider_id=provider_id,
-                    as_of=end,
-                    nav_field="accumulated_nav",
-                ),
-            )
-            for sleeve, fund_code in composite_funds.items()
-        }
-    if allocation_mode == "sleeve_drawdown_recovery":
-        composite_funds = allocation_engine["composite_funds"]
-        candidate_funds = allocation_engine["candidate_funds"]
-        assert isinstance(composite_funds, Mapping) and isinstance(candidate_funds, Mapping)
-        drawdown_signal_series = {
-            str(sleeve): (str(code), load_nav_series(database, fund_code=str(code), provider_id=provider_id, as_of=end, nav_field="accumulated_nav"))
-            for sleeve, code in composite_funds.items()
-        }
-        sleeve_candidate_series = {
-            str(sleeve): drawdown_signal_series[str(sleeve)]
-            for sleeve in candidate_funds
-        }
     gold_signal_series: Sequence[NavPoint] | None = None
     erp_pe_history: list[tuple[str, float]] = []
     erp_y10_history: list[tuple[str, float]] = []
-    if allocation_mode in {
-        "satellite_traffic_light",
-        "satellite_inverse_volatility",
-        "broker_core_residual",
-    }:
+    if allocation_mode == "broker_core_residual":
         satellite_funds = allocation_engine["satellite_funds"]
         assert isinstance(satellite_funds, Mapping)
         satellite_signal_series = {
@@ -1190,123 +850,6 @@ def run_local_dca_research(
                     )
                 weights = {k: Decimal(v) for k, v in signal["effective_target_weights"].items()}
                 monthly_signal_ledger.append(signal)
-            elif allocation_mode == "new_money_trend_rs":
-                raw_signal_parameters = allocation_engine.get("signal_parameters", {})
-                assert isinstance(raw_signal_parameters, Mapping)
-                signal = build_new_money_trend_signal(
-                    review_date=planned,
-                    candidate_series=trend_candidate_series,
-                    **{
-                        str(key): int(value)
-                        for key, value in raw_signal_parameters.items()
-                    },
-                )
-                weights = {
-                    key: Decimal(str(value))
-                    for key, value in signal["new_money_weights"].items()
-                }
-                monthly_signal_ledger.append(signal)
-            elif allocation_mode == "drawdown_budget_add":
-                composite_weights = allocation_engine["composite_weights"]
-                assert isinstance(composite_weights, Mapping)
-                raw_signal_parameters = allocation_engine.get("signal_parameters", {})
-                assert isinstance(raw_signal_parameters, Mapping)
-                integer_parameters = {
-                    "rolling_peak_observations",
-                    "minimum_composite_observations",
-                    "maximum_staleness_days",
-                }
-                signal = build_drawdown_budget_signal(
-                    review_date=planned,
-                    fund_series=drawdown_signal_series,
-                    weights={
-                        str(key): Decimal(str(value))
-                        for key, value in composite_weights.items()
-                    },
-                    **{
-                        str(key): (
-                            int(value)
-                            if str(key) in integer_parameters
-                            else Decimal(str(value))
-                        )
-                        for key, value in raw_signal_parameters.items()
-                    },
-                )
-                weights = profile_weights
-                monthly_signal_ledger.append(signal)
-            elif allocation_mode == "sleeve_drawdown_recovery":
-                composite_weights = allocation_engine["composite_weights"]
-                assert isinstance(composite_weights, Mapping)
-                signal = build_sleeve_drawdown_signal(
-                    review_date=planned,
-                    candidate_series=sleeve_candidate_series,
-                    portfolio_series=drawdown_signal_series,
-                    portfolio_weights={str(key): Decimal(str(value)) for key, value in composite_weights.items()},
-                )
-                weights = profile_weights
-                monthly_signal_ledger.append(signal)
-            elif allocation_mode == "satellite_traffic_light":
-                raw_signal_parameters = allocation_engine.get(
-                    "signal_parameters", {}
-                )
-                assert isinstance(raw_signal_parameters, Mapping)
-                signal = build_satellite_traffic_light_signal(
-                    review_date=planned,
-                    satellite_series=satellite_signal_series,
-                    strategic_weights=profile_weights,
-                    controlled_satellite_sleeves=allocation_engine.get(
-                        "controlled_satellite_sleeves"
-                    ),
-                    released_weight_destination=str(
-                        allocation_engine["released_weight_destination"]
-                    ),
-                    **{
-                        str(key): (
-                            str(value)
-                            if str(key) == "factor_mode"
-                            else Decimal(str(value))
-                            if str(key) == "strategic_floor_multiplier"
-                            else int(value)
-                        )
-                        for key, value in raw_signal_parameters.items()
-                    },
-                )
-                weights = {
-                    key: Decimal(str(value))
-                    for key, value in signal["effective_target_weights"].items()
-                }
-                monthly_signal_ledger.append(signal)
-            elif allocation_mode == "satellite_inverse_volatility":
-                raw_signal_parameters = allocation_engine.get(
-                    "signal_parameters", {}
-                )
-                assert isinstance(raw_signal_parameters, Mapping)
-                integer_parameters = {
-                    "lookback_return_observations",
-                    "minimum_observations",
-                    "maximum_staleness_days",
-                }
-                signal = build_satellite_risk_budget_signal(
-                    review_date=planned,
-                    satellite_series=satellite_signal_series,
-                    strategic_weights=profile_weights,
-                    concentration_group_sleeves=allocation_engine[
-                        "concentration_group_sleeves"
-                    ],
-                    **{
-                        str(key): (
-                            int(value)
-                            if str(key) in integer_parameters
-                            else Decimal(str(value))
-                        )
-                        for key, value in raw_signal_parameters.items()
-                    },
-                )
-                weights = {
-                    key: Decimal(str(value))
-                    for key, value in signal["effective_target_weights"].items()
-                }
-                monthly_signal_ledger.append(signal)
             else:
                 weights = profile_weights
             if allocation_mode == "broker_core_residual" and allocation_engine.get("satellite_mode", "static") == "static":
@@ -1364,20 +907,12 @@ def run_local_dca_research(
                 contribution_amount = Decimal(str(raw_schedule[planned.isoformat()]))
             else:
                 contribution_amount = Decimal(str(scenario["monthly_contribution_cny"]))
-            if allocation_mode in {"drawdown_budget_add", "sleeve_drawdown_recovery"}:
-                assert signal is not None
-                signal_budget = signal["budget"]
-                assert isinstance(signal_budget, Mapping)
-                contribution_amount = Decimal(
-                    str(signal_budget["total_contribution_cny"])
-                )
             contribution = CashContribution(
                 contribution_id=f"cash_{profile['id']}_{planned.isoformat()}",
                 contribution_date=planned,
                 amount_cny=contribution_amount,
             )
             contributions.append(contribution)
-            incremental_routing: dict[str, str] | None = None
             if allocation_mode == "broker_core_residual":
                 allocation = build_broker_core_allocation(
                     planned_date=planned, pre_contribution_portfolio_value_cny=pre_value,
@@ -1393,7 +928,7 @@ def run_local_dca_research(
                     allocation_priority=str(allocation_engine.get("allocation_priority", "proportional_gap")),
                     satellite_sleeves=tuple(allocation_engine.get("satellite_funds", {}).keys()),
                 )
-            elif allocation_mode in {"new_money_trend_rs", "fixed_weights"}:
+            elif allocation_mode == "fixed_weights":
                 allocation = build_direct_new_money_allocation(
                     planned_date=planned,
                     pre_contribution_portfolio_value_cny=pre_value,
@@ -1401,9 +936,9 @@ def run_local_dca_research(
                     current_sleeve_values_cny=current_values,
                     new_money_weights=weights,
                     strategy_spec_sha256=strategy_hash,
-                    remainder_sleeve=(str(allocation_engine["fallback_sleeve"])
-                                     if allocation_mode == "new_money_trend_rs"
-                                     else sorted(weights)[0]),
+                    remainder_sleeve=sorted(weights)[0],
+                    strategy_id=str(strategy_spec["strategy_id"]),
+                    strategy_version=str(strategy_spec["strategy_version"]),
                 )
             elif allocation_mode in STATE_AWARE_TARGET_GAP_MODES:
                 allocation = build_state_adjusted_target_gap_allocation(
@@ -1415,44 +950,9 @@ def run_local_dca_research(
                     nondeployable_cash_cny=nondeployable_cash,
                     effective_target_weights=weights,
                     strategy_spec_sha256=strategy_hash,
+                    strategy_id=str(strategy_spec["strategy_id"]),
+                    strategy_version=str(strategy_spec["strategy_version"]),
                 )
-            elif allocation_mode == "drawdown_budget_add" and profile.get(
-                "allocation_variant"
-            ) == "drawdown_add":
-                assert signal is not None
-                allocation = build_drawdown_monthly_allocation(
-                    planned_date=planned,
-                    pre_contribution_portfolio_value_cny=pre_value,
-                    current_sleeve_values_cny=current_values,
-                    target_weights=weights,
-                    signal=signal,
-                    strategy_spec_sha256=strategy_hash,
-                )
-            elif allocation_mode == "sleeve_drawdown_recovery" and profile.get("allocation_variant") in {"sleeve_with_broad_fallback", "broad_core"}:
-                assert signal is not None
-                allocation = build_sleeve_drawdown_allocation(
-                    planned_date=planned,
-                    pre_contribution_portfolio_value_cny=pre_value,
-                    current_sleeve_values_cny=current_values,
-                    target_weights=weights,
-                    signal=signal,
-                    strategy_spec_sha256=strategy_hash,
-                    variant=str(profile["allocation_variant"]),
-                )
-                base_reference = build_monthly_allocation(
-                    planned_date=planned,
-                    pre_contribution_portfolio_value_cny=pre_value,
-                    monthly_contribution_cny=Decimal("3000"),
-                    current_sleeve_values_cny=current_values,
-                    target_weights=weights,
-                    strategy_spec_sha256=strategy_hash,
-                )
-                base_by_sleeve = {item.sleeve: item.allocated_cny for item in base_reference.allocations}
-                incremental_routing = {
-                    item.sleeve: f"{item.allocated_cny - base_by_sleeve[item.sleeve]:.2f}"
-                    for item in allocation.allocations
-                    if item.allocated_cny != base_by_sleeve[item.sleeve]
-                }
             else:
                 allocation = build_monthly_allocation(
                     planned_date=planned,
@@ -1591,31 +1091,8 @@ def run_local_dca_research(
                     ),
                     "issues": list(routed.issues),
                     "signal_reason": None if signal is None else signal.get("reason"),
-                    "base_contribution_cny": (
-                        None
-                        if signal is None or allocation_mode not in {"drawdown_budget_add", "sleeve_drawdown_recovery"}
-                        else signal["budget"]["base_contribution_cny"]
-                    ),
-                    "additional_budget_cny": (
-                        None
-                        if signal is None or allocation_mode not in {"drawdown_budget_add", "sleeve_drawdown_recovery"}
-                        else signal["budget"]["additional_budget_cny"]
-                    ),
-                    "incremental_routing_cny": incremental_routing,
                     "prior_available_cash_cny": f"{allocation.prior_available_cash_cny:.2f}",
                     "nondeployable_cash_cny": f"{allocation.nondeployable_cash_cny:.2f}",
-                    "effective_target_weights": (
-                        None
-                        if signal is None
-                        or allocation_mode != "satellite_traffic_light"
-                        else signal["effective_target_weights"]
-                    ),
-                    "cash_target_weight": (
-                        None
-                        if signal is None
-                        or allocation_mode != "satellite_traffic_light"
-                        else signal["cash_target_weight"]
-                    ),
                 }
             )
         subscription_result, valuation_result = _run_event_state(
@@ -1633,11 +1110,6 @@ def run_local_dca_research(
                 "weights": {key: str(value) for key, value in profile_weights.items()},
                 "allocation_engine_mode": allocation_mode,
                 "monthly_signal_ledger": monthly_signal_ledger,
-                "drawdown_tier_coverage": (
-                    summarize_drawdown_tier_coverage(monthly_signal_ledger)
-                    if allocation_mode == "drawdown_budget_add"
-                    else None
-                ),
                 "metrics": calculate_path_metrics(
                     valuation_result, subscription_result, contributions
                 ),
@@ -1684,20 +1156,6 @@ def run_local_dca_research(
                 {item.source_batch_sha256 for item in distributions}
             ),
             "distribution_events": len(distributions),
-            "trend_signal_batch_sha256": sorted(
-                {
-                    point.content_sha256
-                    for _code, points in trend_candidate_series.values()
-                    for point in points
-                }
-            ),
-            "drawdown_signal_batch_sha256": sorted(
-                {
-                    point.content_sha256
-                    for _code, points in drawdown_signal_series.values()
-                    for point in points
-                }
-            ),
             "satellite_signal_batch_sha256": sorted(
                 {
                     point.content_sha256

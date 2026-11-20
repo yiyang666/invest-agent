@@ -160,7 +160,7 @@ class SubscriptionBacktestTests(unittest.TestCase):
                     "--input",
                     str(request_path),
                     "--spec",
-                    str(ROOT / "strategies/specs/dca_baseline_v1.json"),
+                    str(ROOT / "strategies/specs/dca_baseline_v1_5.json"),
                     "--output",
                     str(output_path),
                 ]

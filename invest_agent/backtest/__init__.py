@@ -12,8 +12,6 @@ from .valuation_engine import (
     run_portfolio_valuation_events,
 )
 from .local_research import calculate_path_metrics, load_research_scenario, run_local_dca_research
-from .trend_robustness import load_trend_robustness_spec, run_trend_robustness
-from .drawdown_compare import run_drawdown_dual_benchmark
 from .sensitivity import (
     build_sensitivity_scenarios,
     load_sensitivity_spec,
@@ -34,9 +32,6 @@ __all__ = [
     "calculate_path_metrics",
     "load_research_scenario",
     "run_local_dca_research",
-    "load_trend_robustness_spec",
-    "run_trend_robustness",
-    "run_drawdown_dual_benchmark",
     "build_sensitivity_scenarios",
     "load_sensitivity_spec",
     "run_sensitivity_matrix",

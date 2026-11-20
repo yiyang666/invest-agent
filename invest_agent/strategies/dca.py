@@ -1,4 +1,4 @@
-"""Pure calculations for dca_baseline@1.0.0; never submits real orders."""
+"""Pure calculations for dca_baseline target-gap allocation (631 benchmark); never submits real orders."""
 
 from __future__ import annotations
 
@@ -517,4 +517,171 @@ def generate_simulated_subscriptions(
         unfilled_by_sleeve_cny=unfilled,
         contribution_cash_remaining_cny=contribution_cash_remaining,
         issues=tuple(issues),
+    )
+
+
+def build_direct_new_money_allocation(
+    *,
+    planned_date: date,
+    pre_contribution_portfolio_value_cny: Decimal,
+    monthly_contribution_cny: Decimal,
+    current_sleeve_values_cny: Mapping[str, Decimal],
+    new_money_weights: Mapping[str, Decimal],
+    strategy_spec_sha256: str,
+    remainder_sleeve: str = "defensive",
+    strategy_id: str,
+    strategy_version: str,
+) -> MonthlyAllocationPlan:
+    """Allocate only the new contribution by signal weights; never rebalance holdings."""
+    pre_value = Decimal(pre_contribution_portfolio_value_cny).quantize(
+        CENT, rounding=ROUND_HALF_UP
+    )
+    contribution = Decimal(monthly_contribution_cny).quantize(
+        CENT, rounding=ROUND_HALF_UP
+    )
+    current = {
+        sleeve: Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
+        for sleeve, value in current_sleeve_values_cny.items()
+    }
+    weights = {sleeve: Decimal(value) for sleeve, value in new_money_weights.items()}
+    if contribution <= 0 or pre_value < 0:
+        raise ValueError("portfolio value must be non-negative and contribution positive")
+    if set(current) != set(weights) or not weights:
+        raise ValueError("current sleeves and new-money weights must have identical keys")
+    if remainder_sleeve not in weights:
+        raise ValueError("remainder sleeve must exist in new-money weights")
+    if any(value < 0 for value in current.values()) or any(
+        value < 0 for value in weights.values()
+    ):
+        raise ValueError("current values and new-money weights cannot be negative")
+    if abs(sum(current.values(), Decimal("0")) - pre_value) > CENT:
+        raise ValueError("current sleeve values must reconcile to portfolio value")
+    if abs(sum(weights.values(), Decimal("0")) - Decimal("1")) > Decimal(
+        "0.00000001"
+    ):
+        raise ValueError("new-money weights must sum to 1")
+    if len(strategy_spec_sha256) != 64 or any(
+        character not in "0123456789abcdef" for character in strategy_spec_sha256
+    ):
+        raise ValueError("strategy_spec_sha256 must be a lowercase SHA-256 hex digest")
+
+    allocated = {
+        sleeve: (contribution * weight).quantize(CENT, rounding=ROUND_DOWN)
+        for sleeve, weight in weights.items()
+    }
+    allocated[remainder_sleeve] += contribution - sum(
+        allocated.values(), Decimal("0")
+    )
+    allocations = tuple(
+        SleeveAllocation(
+            sleeve=sleeve,
+            current_value_cny=current[sleeve],
+            target_weight=weights[sleeve],
+            post_contribution_target_cny=current[sleeve] + allocated[sleeve],
+            positive_gap_cny=allocated[sleeve],
+            allocated_cny=allocated[sleeve],
+        )
+        for sleeve in sorted(weights)
+    )
+    return MonthlyAllocationPlan(
+        strategy_id=strategy_id,
+        strategy_version=strategy_version,
+        strategy_spec_sha256=strategy_spec_sha256,
+        planned_date=planned_date,
+        pre_contribution_portfolio_value_cny=pre_value,
+        monthly_contribution_cny=contribution,
+        allocations=allocations,
+        unallocated_cash_cny=Decimal("0.00"),
+    )
+
+
+def build_state_adjusted_target_gap_allocation(
+    *,
+    planned_date: date,
+    pre_contribution_portfolio_value_cny: Decimal,
+    monthly_contribution_cny: Decimal,
+    current_position_values_cny: Mapping[str, Decimal],
+    prior_available_cash_cny: Decimal,
+    nondeployable_cash_cny: Decimal,
+    effective_target_weights: Mapping[str, Decimal],
+    strategy_spec_sha256: str,
+    strategy_id: str,
+    strategy_version: str,
+) -> MonthlyAllocationPlan:
+    """Fill gaps to effective targets from available cash; holdings are never sold."""
+    pre_value = _money(pre_contribution_portfolio_value_cny)
+    contribution = _money(monthly_contribution_cny)
+    positions = {
+        sleeve: _money(value) for sleeve, value in current_position_values_cny.items()
+    }
+    prior_cash = _money(prior_available_cash_cny)
+    nondeployable_cash = _money(nondeployable_cash_cny)
+    weights = {
+        sleeve: Decimal(value) for sleeve, value in effective_target_weights.items()
+    }
+    if pre_value < 0 or contribution <= 0:
+        raise ValueError("portfolio value must be non-negative and contribution positive")
+    if set(positions) != set(weights) or not weights:
+        raise ValueError("positions and effective target weights must use identical sleeves")
+    if any(value < 0 for value in (*positions.values(), prior_cash, nondeployable_cash)):
+        raise ValueError("positions and cash cannot be negative")
+    target_sum = sum(weights.values(), Decimal("0"))
+    if any(weight < 0 for weight in weights.values()) or target_sum > ONE + Decimal(
+        "0.00000001"
+    ):
+        raise ValueError("effective target weights must be non-negative and sum to at most one")
+    if abs(
+        sum(positions.values(), Decimal("0")) + prior_cash + nondeployable_cash - pre_value
+    ) > CENT:
+        raise ValueError("positions and cash must reconcile to pre-contribution value")
+    if len(strategy_spec_sha256) != 64 or any(
+        character not in "0123456789abcdef" for character in strategy_spec_sha256
+    ):
+        raise ValueError("strategy_spec_sha256 must be a lowercase SHA-256 hex digest")
+
+    post_value = pre_value + contribution
+    cash_target_weight = max(Decimal("0"), ONE - target_sum)
+    cash_target_value = _money(post_value * cash_target_weight)
+    available_after_contribution = prior_cash + contribution
+    required_available_cash_reserve = max(
+        Decimal("0"), cash_target_value - nondeployable_cash
+    )
+    purchase_budget = max(
+        Decimal("0"), available_after_contribution - required_available_cash_reserve
+    )
+    raw: list[tuple[str, Decimal, Decimal, Decimal]] = []
+    for sleeve in sorted(weights):
+        target_value = _money(post_value * weights[sleeve])
+        gap = max(Decimal("0"), target_value - positions[sleeve])
+        raw.append((sleeve, target_value, gap, weights[sleeve]))
+    total_gap = sum((item[2] for item in raw), Decimal("0"))
+    planned_total = min(purchase_budget, total_gap)
+    basis = total_gap if total_gap > 0 else ONE
+    allocations = tuple(
+        SleeveAllocation(
+            sleeve=sleeve,
+            current_value_cny=positions[sleeve],
+            target_weight=weight,
+            post_contribution_target_cny=target_value,
+            positive_gap_cny=gap,
+            allocated_cny=_floor_money(
+                planned_total * gap / basis if total_gap > 0 else Decimal("0")
+            ),
+        )
+        for sleeve, target_value, gap, weight in raw
+    )
+    allocated = sum((item.allocated_cny for item in allocations), Decimal("0"))
+    if allocated > available_after_contribution:
+        raise AssertionError("planned purchases cannot exceed available cash")
+    return MonthlyAllocationPlan(
+        strategy_id=strategy_id,
+        strategy_version=strategy_version,
+        strategy_spec_sha256=strategy_spec_sha256,
+        planned_date=planned_date,
+        pre_contribution_portfolio_value_cny=pre_value,
+        monthly_contribution_cny=contribution,
+        allocations=allocations,
+        unallocated_cash_cny=available_after_contribution - allocated,
+        prior_available_cash_cny=prior_cash,
+        nondeployable_cash_cny=nondeployable_cash,
     )

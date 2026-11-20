@@ -54,9 +54,7 @@ def position_bucket(sleeve: object) -> str:
 
 
 STRATEGIES = {
-    "dca_baseline": "631 长期定投", "new_money_trend_rs": "趋势与相对强弱",
-    "drawdown_budget_add": "回撤预算加仓", "sleeve_drawdown_recovery": "袖套回撤修复",
-    "hierarchical_risk_budget_valuation": "分层风险预算与估值",
+    "dca_baseline": "631 长期定投",
     "cashflow_6211": "6211 人工复核策略",
 }
 JOB_NAMES = {

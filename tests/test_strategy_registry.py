@@ -28,25 +28,17 @@ class StrategyRegistryTests(unittest.TestCase):
             (ROOT / "strategies/registry.json").read_text(encoding="utf-8")
         )
 
-    def test_registry_has_six_safe_entries_and_one_target_authority(self) -> None:
+    def test_registry_keeps_631_benchmark_and_current_6211_only(self) -> None:
         index = validate_strategy_registry(self.registry, workspace_root=ROOT)
 
         self.assertEqual(self.registry["schema_version"], 3)
-        self.assertEqual(len(index), 13)
+        self.assertEqual(len(index), 2)
         self.assertIn(("dca_baseline", "1.5.0"), index)
-        self.assertIn(("sleeve_drawdown_recovery", "1.0.0"), index)
-        self.assertIn(("cashflow_6211", "0.2.0"), index)
-        self.assertIn(("cashflow_6211", "1.1.0"), index)
-        self.assertIn(("cashflow_6211", "2.0.0"), index)
-        self.assertIn(("cashflow_6211", "2.1.0"), index)
-        self.assertIn(("cashflow_6211", "2.2.0"), index)
-        self.assertIn(("cashflow_6211", "2.3.0"), index)
-        self.assertIn(("cashflow_6211", "2.3.1"), index)
-        self.assertIn(("cashflow_6211", "2.3.2"), index)
         self.assertIn(("cashflow_6211", "2.3.3"), index)
-        trial = index[("cashflow_6211", "0.2.0")]
+        trial = index[("cashflow_6211", "2.3.3")]
         self.assertEqual(trial["role"], "research_candidate")
-        self.assertFalse(trial["decision_permissions"]["advisory_signal_allowed"])
+        self.assertFalse(trial["decision_permissions"]["target_allocation_authority"])
+        self.assertFalse(trial["decision_permissions"]["order_intent_generation_allowed"])
         self.assertFalse(trial["gates"]["execution_enabled"])
         self.assertEqual(
             sum(
@@ -96,7 +88,7 @@ class StrategyRegistryTests(unittest.TestCase):
         unregistered = _signal("unknown_strategy", "1.0.0")
         expired = _signal()
         expired["valid_until"] = "2026-08-24T23:59:59+08:00"
-        vetoed = _signal("drawdown_budget_add", "1.0.0")
+        vetoed = _signal("cashflow_6211", "2.3.3")
         vetoed["risk"] = {"veto": True, "reasons": ["portfolio_drawdown_limit"]}
 
         result = build_decision_input(
