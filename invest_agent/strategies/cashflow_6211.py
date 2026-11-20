@@ -431,15 +431,27 @@ def evaluate_satellite_position_lifecycle(
     tail_cleanup_threshold_cny: float = 150.0,
     tier1_runup_min_pct: float = 18.0,
     tier1_rsi_min: float = 70.0,
+    tier1_min_net_gain_pct: float | None = None,
+    tier1_max_fee_rate: float = 0.0005,
+    tier2_runup_min_pct: float = 25.0,
+    tier2_rsi_min: float = 75.0,
+    tier2_min_net_gain_pct: float | None = None,
+    tier2_max_fee_rate: float = 0.005,
+    net_gain_pct: float | None = None,
+    redemption_fee_rate: float | None = None,
+    require_net_gain_evidence_for_harvest: bool = False,
     enable_ma20_trailing_lock_from_15pct: bool = False,
     enable_unharvested_30d_breakdown_stop: bool = False,
     unharvested_breakdown_pullback_min_pct: float = 8.0,
 ) -> dict:
     """v2.1 / v2.3 Satellite Exit & Profit-Lock State Machine:
     1) Two-Tier Half-Position Profit Lock:
-       - Tier 1 (Fee-Free >= 30d): 60d runup >= tier1_runup_min_pct (18% in v2.1, 28% in v2.3)
-         and RSI13 >= tier1_rsi_min (70 in v2.1, 74 in v2.3)
-       - Tier 2 (Extreme Surge >= 7d, 0.50% fee): 60d runup >= 25% and RSI13 >= 75
+       - Tier 1 (Fee-Free >= 30d): 60d runup >= tier1_runup_min_pct (18% in v2.1, 28% in v2.3),
+         RSI13 >= tier1_rsi_min (70 in v2.1, 74 in v2.3), fee <= tier1_max_fee_rate (0.05%),
+         and net_gain_pct >= tier1_min_net_gain_pct (12% in v2.3 when specified).
+       - Tier 2 (Extreme Surge >= 7d, <= 0.50% fee): 60d runup >= tier2_runup_min_pct (25% in v2.1, 35% in v2.3),
+         RSI13 >= tier2_rsi_min (75 in v2.1, 78 in v2.3), fee <= tier2_max_fee_rate (0.50%),
+         and net_gain_pct >= tier2_min_net_gain_pct (18% in v2.3 when specified).
     2) Three-in-One / Four-in-One Exit:
        - Exit 1 (Tail Clean-up): if 50% harvest leaves < ¥150, redeem 100%
        - Exit 2 (MA20 Trailing Profit Lock): if (has_harvested_before or (v2.3 and runup_60d_pct >= 15%))
@@ -450,8 +462,28 @@ def evaluate_satellite_position_lifecycle(
        - Exit 3 (Month-End Zombie Regime Invalidation): if is_month_end_review and holding_days >= 30
          and (vol_200d < 0.28 or ret_200d < -0.15) and current_nav < ma20_nav, redeem 100%
     """
-    tier1_ok = holding_days >= 30 and runup_60d_pct >= tier1_runup_min_pct and current_rsi_13 >= tier1_rsi_min
-    tier2_ok = holding_days >= 7 and runup_60d_pct >= 25.0 and current_rsi_13 >= 75.0
+    tier1_signal = holding_days >= 30 and runup_60d_pct >= tier1_runup_min_pct and current_rsi_13 >= tier1_rsi_min
+    tier2_signal = holding_days >= 7 and runup_60d_pct >= tier2_runup_min_pct and current_rsi_13 >= tier2_rsi_min
+    tier1_fee_ok = redemption_fee_rate is None or float(redemption_fee_rate) <= float(tier1_max_fee_rate)
+    tier2_fee_ok = redemption_fee_rate is None or float(redemption_fee_rate) <= float(tier2_max_fee_rate)
+
+    if require_net_gain_evidence_for_harvest and net_gain_pct is None:
+        tier1_gain_ok = False
+        tier2_gain_ok = False
+    else:
+        tier1_gain_ok = (
+            tier1_min_net_gain_pct is None
+            or net_gain_pct is None
+            or float(net_gain_pct) >= float(tier1_min_net_gain_pct)
+        )
+        tier2_gain_ok = (
+            tier2_min_net_gain_pct is None
+            or net_gain_pct is None
+            or float(net_gain_pct) >= float(tier2_min_net_gain_pct)
+        )
+
+    tier1_ok = tier1_signal and tier1_fee_ok and tier1_gain_ok
+    tier2_ok = tier2_signal and tier2_fee_ok and tier2_gain_ok
     if tier1_ok or tier2_ok:
         is_tail = (position_value_cny * 0.50) < tail_cleanup_threshold_cny
         fraction = Decimal('1.00') if is_tail else Decimal('0.50')
@@ -492,9 +524,16 @@ def evaluate_satellite_position_lifecycle(
             'recommended_redeem_fraction': '1.00',
             'destination_fund_code': '006932',
         }
+    hold_action = 'hold'
+    if (tier1_signal or tier2_signal) and require_net_gain_evidence_for_harvest and net_gain_pct is None:
+        hold_action = 'hold_missing_net_gain_evidence'
+    elif (tier1_signal and tier1_fee_ok and not tier1_gain_ok) or (tier2_signal and tier2_fee_ok and not tier2_gain_ok):
+        hold_action = 'hold_insufficient_net_gain'
+    elif (tier1_signal and not tier1_fee_ok) or (tier2_signal and not tier2_fee_ok):
+        hold_action = 'hold_within_fee_lock_period'
     return {
         'should_redeem': False,
-        'action': 'hold',
+        'action': hold_action,
         'recommended_redeem_fraction': '0',
         'destination_fund_code': '006932',
     }

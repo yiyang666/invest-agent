@@ -275,6 +275,29 @@ def _remaining_month_schedule(today: date, plans: list[dict], today_orders: list
     }
 
 
+def _lookup_redemption_fee_rate(fee_rule: dict | None, holding_days: int) -> float | None:
+    """Resolve the exact redemption fee rate from product fee tiers for a given holding period."""
+    if not isinstance(fee_rule, dict):
+        return None
+    tiers = fee_rule.get("redemption_fee_tiers")
+    if isinstance(tiers, list) and tiers:
+        for tier in tiers:
+            if not isinstance(tier, dict) or tier.get("fee_rate") is None:
+                continue
+            lo = int(tier.get("min_holding_days_inclusive") or 0)
+            hi = tier.get("max_holding_days_exclusive")
+            if holding_days >= lo and (hi is None or holding_days < int(hi)):
+                return float(tier["fee_rate"])
+    if fee_rule.get("zero_redemption_fee_min_holding_days") is not None:
+        zero_days = int(fee_rule["zero_redemption_fee_min_holding_days"])
+        if holding_days >= zero_days:
+            return 0.0
+        if holding_days >= 7:
+            return 0.005
+        return 0.015
+    return None
+
+
 def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) -> int:
     """Estimate holding days of confirmed shares from archived trade logs & snapshots."""
     earliest_seen: date | None = None
@@ -292,6 +315,9 @@ def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) 
         tr = snap.get("trade_reconciliation") or {}
         for order in tr.get("recent_orders", []):
             if order.get("fund_code") == fund_code and order.get("trade_type") in {"buy", "aip"}:
+                status = str(order.get("status") or "").lower()
+                if status in {"revoked", "canceled", "cancelled", "failed", "rejected", "已撤单", "失败"}:
+                    continue
                 c_str = str(order.get("confirm_date") or order.get("accept_date") or "")[:10]
                 try:
                     c_dt = date.fromisoformat(c_str)
@@ -303,6 +329,186 @@ def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) 
     if ref is None:
         return 30
     return max(0, (today - ref).days)
+
+
+def _estimate_position_lot_metrics(
+    fund_code: str,
+    pos: dict,
+    portfolios: list[dict],
+    fee_rule: dict | None,
+    today: date,
+) -> dict:
+    """Compute holding days, redemption fee rate, and net floating gain % from position & trade evidence."""
+    if pos.get("holding_days") is not None:
+        hold_days = max(0, int(pos["holding_days"]))
+    else:
+        hold_days = _estimate_holding_days(fund_code, portfolios, today)
+
+    fee_rate = _lookup_redemption_fee_rate(fee_rule, hold_days)
+    if fee_rate is None:
+        fee_rate = 0.0 if hold_days >= 30 else (0.005 if hold_days >= 7 else 0.015)
+
+    net_gain_pct: float | None = None
+    gross_gain_pct: float | None = None
+    val = float(pos.get("market_value") or 0.0)
+    if pos.get("net_gain_pct") is not None:
+        net_gain_pct = round(float(pos["net_gain_pct"]), 4)
+        gross_gain_pct = net_gain_pct
+    elif pos.get("holding_income") is not None and val > 0.0:
+        inc = float(pos["holding_income"])
+        cost = val - inc
+        if cost > 0.0:
+            gross_return = inc / cost
+            net_return = (1.0 + gross_return) * (1.0 - float(fee_rate)) - 1.0
+            gross_gain_pct = round(gross_return * 100.0, 4)
+            net_gain_pct = round(net_return * 100.0, 4)
+    elif pos.get("holding_income_rate") is not None:
+        gross_return = float(pos["holding_income_rate"])
+        net_return = (1.0 + gross_return) * (1.0 - float(fee_rate)) - 1.0
+        gross_gain_pct = round(gross_return * 100.0, 4)
+        net_gain_pct = round(net_return * 100.0, 4)
+
+    return {
+        "holding_days": hold_days,
+        "redemption_fee_rate": round(float(fee_rate), 6),
+        "gross_gain_pct": gross_gain_pct,
+        "net_gain_pct": net_gain_pct,
+    }
+
+
+_PENDING_ORDER_STATUSES = {
+    "pending_confirmation",
+    "pending",
+    "accepted",
+    "unconfirmed",
+    "processing",
+    "待确认",
+    "已受理",
+    "确认中",
+}
+_TERMINAL_BAD_STATUSES = {
+    "revoked",
+    "canceled",
+    "cancelled",
+    "failed",
+    "rejected",
+    "已撤单",
+    "撤单",
+    "失败",
+}
+_BUY_TRADE_TYPES = {"buy", "aip", "subscribe", "申购", "买入", "定投"}
+
+
+def _collect_pending_and_active_satellites(
+    portfolios: list[dict],
+    tr: dict,
+    today: date,
+    theme_map: dict[str, str],
+    held_satellites: list[dict],
+) -> tuple[set[str], set[str]]:
+    """Return (pending_buy_sat_codes, active_held_sat_codes) using unified normalized enums,
+    full monthly `by_fund` aggregates, and cross-month recent order snapshots.
+    """
+    confirmed_held_codes = {
+        str(p["fund_code"])
+        for p in held_satellites
+        if float(p.get("market_value") or 0.0) >= 50.0
+    }
+    pending_buy_sat_codes: set[str] = set()
+
+    for p in held_satellites:
+        code = str(p.get("fund_code") or "")
+        if not code:
+            continue
+        p_status = str(p.get("status") or "").strip().lower()
+        if p_status in _PENDING_ORDER_STATUSES or float(p.get("pending_buy_cny") or 0.0) >= 50.0:
+            pending_buy_sat_codes.add(code)
+
+    # 1. Full monthly aggregate `by_fund` (never truncated by recent_orders 100-row limit)
+    for row in tr.get("by_fund", []) if isinstance(tr, dict) and isinstance(tr.get("by_fund"), list) else []:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("fund_code") or "")
+        if code not in theme_map:
+            continue
+        try:
+            buy_cny = float(row.get("buy_cny") or 0.0) + float(row.get("aip_cny") or 0.0)
+            sell_cny = float(row.get("sell_cny") or 0.0)
+            pending_cny = float(row.get("pending_cny") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        latest_status = str(row.get("latest_status") or "").strip().lower()
+        latest_ttype = str(row.get("latest_trade_type") or "").strip().lower()
+        if pending_cny >= 50.0 and buy_cny >= 50.0 and latest_ttype not in {"sell", "redeem"}:
+            pending_buy_sat_codes.add(code)
+        elif latest_status in _PENDING_ORDER_STATUSES and buy_cny >= 50.0:
+            pending_buy_sat_codes.add(code)
+        elif buy_cny >= 50.0 and sell_cny <= 0.0 and code not in confirmed_held_codes:
+            pending_buy_sat_codes.add(code)
+
+    # 2. Cross-snapshot recent_orders (handles normalized `trade_type="buy"`, `status="pending_confirmation"`,
+    # legacy Chinese labels, and cross-month in-flight orders submitted at the end of the previous month)
+    snapshots_to_scan = list(portfolios[:3]) if portfolios else []
+    if isinstance(tr, dict) and (not snapshots_to_scan or snapshots_to_scan[0].get("trade_reconciliation") is not tr):
+        snapshots_to_scan.insert(0, {"trade_reconciliation": tr})
+
+    resolved_order_ids: set[str] = set()
+    for snap in snapshots_to_scan:
+        snap_tr = snap.get("trade_reconciliation") if isinstance(snap, dict) else None
+        if not isinstance(snap_tr, dict):
+            continue
+        for o in snap_tr.get("recent_orders", []) if isinstance(snap_tr.get("recent_orders"), list) else []:
+            if not isinstance(o, dict):
+                continue
+            oid = str(o.get("order_id") or "")
+            code = str(o.get("fund_code") or "")
+            if code not in theme_map:
+                continue
+            ttype = str(o.get("trade_type") or "").strip().lower()
+            status = str(o.get("status") or "").strip().lower()
+            if oid and (status in {"confirmed", "确认成功"} or status in _TERMINAL_BAD_STATUSES):
+                resolved_order_ids.add(oid)
+                continue
+            if oid and oid in resolved_order_ids:
+                continue
+            is_buy = (
+                ttype in _BUY_TRADE_TYPES
+                or "买" in ttype
+                or "申购" in ttype
+                or "定投" in ttype
+            )
+            if not is_buy:
+                continue
+            is_pending = (
+                status in _PENDING_ORDER_STATUSES
+                or (
+                    bool(status)
+                    and status not in {"confirmed", "确认成功"}
+                    and status not in _TERMINAL_BAD_STATUSES
+                    and "确认成功" not in status
+                    and "撤" not in status
+                    and "失败" not in status
+                )
+            )
+            if not is_pending:
+                continue
+            dt_str = str(o.get("accept_date") or o.get("confirm_date") or "")[:10]
+            if dt_str:
+                try:
+                    dt = date.fromisoformat(dt_str)
+                    if not (0 <= (today - dt).days <= 15):
+                        continue
+                except ValueError:
+                    pass
+            try:
+                amt = float(o.get("amount_cny") or o.get("amount") or 50.0)
+            except (TypeError, ValueError):
+                amt = 50.0
+            if amt >= 50.0:
+                pending_buy_sat_codes.add(code)
+
+    active_held_sat_codes = confirmed_held_codes | pending_buy_sat_codes
+    return pending_buy_sat_codes, active_held_sat_codes
 
 
 def _estimate_matured_bond_cny(fund_code: str, current_bond_val: float, portfolios: list[dict], today: date) -> float:
@@ -407,6 +613,8 @@ def evaluate_daily_kernel_6211(
     pending_topup_override_cny: float | None = None,
     wallet_buffer_override_cny: float | None = None,
     persist: bool = True,
+    require_current_account_snapshot: bool = False,
+    account_refresh_error: str | None = None,
 ) -> dict:
     """Run the full 6211 v2.1 daily operational kernel against local data & holdings."""
     now = now or datetime.now(TZ)
@@ -519,22 +727,17 @@ def evaluate_daily_kernel_6211(
     # Monthly aggregate covers every archived order, including pending buys
     # beyond the capped recent_orders preview. Missing evidence blocks actions.
     month_sat_triggered_codes, trade_evidence_error = _satellite_purchase_evidence(tr, today, snap_as_of, theme_map)
+    if require_current_account_snapshot:
+        if snap_date_str != today.isoformat():
+            account_refresh_error = account_refresh_error or "早盘未取得当日账户快照；旧快照仅供参考，暂停生成操作建议。"
+        elif latest_snap.get("quality_status") != "pass":
+            account_refresh_error = account_refresh_error or "当日账户采集不完整，暂停生成操作建议，请核对钱包及持仓。"
+    if account_refresh_error:
+        trade_evidence_error = account_refresh_error
     month_sat_triggered_themes = {theme_map[c] for c in month_sat_triggered_codes}
-    pending_buy_sat_codes = {
-        str(o.get("fund_code"))
-        for o in recent_orders
-        if isinstance(o, dict)
-        and str(o.get("fund_code")) in theme_map
-        and ("买" in str(o.get("trade_type", "")) or "申购" in str(o.get("trade_type", "")))
-        and "确认成功" not in str(o.get("status", ""))
-        and "撤" not in str(o.get("status", ""))
-        and "失败" not in str(o.get("status", ""))
-    }
-    active_held_sat_codes = {
-        p["fund_code"]
-        for p in held_satellites
-        if float(p.get("market_value") or 0) >= 50.0
-    } | pending_buy_sat_codes
+    pending_buy_sat_codes, active_held_sat_codes = _collect_pending_and_active_satellites(
+        portfolios, tr, today, theme_map, held_satellites
+    )
     # Also include currently held satellites in theme deduplication
     held_sat_themes = {theme_map[c] for c in active_held_sat_codes if c in theme_map}
 
@@ -583,33 +786,40 @@ def evaluate_daily_kernel_6211(
             ),
         })
 
+    remaining_discretionary_cash = discretionary_wallet
+    remaining_sat_room = float(v23_regime["sat_remaining_room_cny"])
+    remaining_bond_redeemable = float(v23_regime["redeemable_bond_above_floor_cny"])
+
     # --- RULE 1: Core DCA Schedule & Channel Limit / Wallet Safety Check ---
     if effective_wallet_cash < reserved_for_core:
         shortfall = round(reserved_for_core - effective_wallet_cash, 2)
+        warnings.append({
+            "code": "wallet_below_dca_reserve",
+            "message": (
+                f"活期宝可用余额 ¥{effective_wallet_cash:.2f} 低于本月剩余定投预留 ¥{reserved_for_core:.2f}，"
+                f"资金缺口 ¥{shortfall:.2f}；请充值或等待赎回资金到账，到账前暂停额外买入。"
+            ),
+        })
         if bond_val >= 100.0:
             redeem_amt = round(max(200.0, shortfall + 100.0), 2)
+            actual_replenish = min(round(bond_val, 2), redeem_amt)
             instructions.append({
                 "rule_id": "rule1_wallet_replenish",
                 "priority": "P0 · 定投断供保护",
                 "action": "redeem",
                 "fund_code": "006932",
                 "fund_name": "平安0-3年政策性金融债A",
-                "recommended_amount_cny": min(round(bond_val, 2), redeem_amt),
+                "recommended_amount_cny": actual_replenish,
                 "funding_source": "短债蓄水池转活期宝",
                 "reason": f"活期宝余额 ¥{effective_wallet_cash:.2f} 低于本月剩余定投刚性预留 ¥{reserved_for_core:.2f}（缺口 ¥{shortfall:.2f}），需从短债赎回补水。",
             })
-        else:
-            warnings.append({
-                "code": "wallet_below_dca_reserve",
-                "message": f"活期宝可用余额 ¥{effective_wallet_cash:.2f} 低于本月剩余定投预留 ¥{reserved_for_core:.2f}，请向活期宝充值至少 ¥{shortfall:.2f}。",
-            })
-
-    # Current channel limits require dated evidence; do not emit hard-coded
-    # limit changes or suggest an unverified replacement fund.
+            remaining_bond_redeemable = round(max(0.0, remaining_bond_redeemable - actual_replenish), 2)
 
     # --- RULE 2: Held Satellite v2.3 MA20 Trailing Profit Lock & 30d Breakdown Stop ---
     harvested_map = runtime_state.get("harvested_satellites", {})
     route_by_code = {r["fund_code"]: r for r in sat_data.get("candidate_routes", [])}
+    fee_catalog = dashboard.json("config/fund_fee_rules_v1.json", {})
+    fee_by_code = {item["fund_code"]: item for item in fee_catalog.get("funds", []) if isinstance(item, dict)}
     held_sat_tracking: list[dict] = []
     v23_exit_enabled = bool(runtime_policy.get("v2_3_ma20_trailing_and_30d_stop", True))
 
@@ -619,19 +829,66 @@ def evaluate_daily_kernel_6211(
         if val <= 10.0:
             continue
         route = route_by_code.get(code, {})
-        sig = route.get("signal", {})
-        hold_days = _estimate_holding_days(code, portfolios, today)
-        pts = dashboard.series(code)
-        navs = [float(x["display_nav"]) for x in pts[-60:]] if pts else []
-        cur_nav = navs[-1] if navs else float(sig.get("nav") or 1.0)
-        ma20 = sum(navs[-20:]) / min(20, len(navs)) if navs else cur_nav
-        recent_20_high = max(navs[-20:]) if len(navs) >= 20 else cur_nav
-        pullback_20_pct = (recent_20_high - cur_nav) / recent_20_high * 100.0 if recent_20_high > 0 else 0.0
-        runup_60_pct = float(sig.get("rebound_from_trough_pct") or 0.0)
-        cur_rsi = float(sig.get("rsi_13") or 50.0)
-        vol_200 = float(sig.get("vol_200d_pct") or 30.0) / 100.0
-        ret_200 = float(sig.get("ret_200d_pct") or 0.0) / 100.0
+        fee_rule = fee_by_code.get(code) or route.get("fee_rule")
+        lot_info = _estimate_position_lot_metrics(code, pos, portfolios, fee_rule, today)
+        hold_days = lot_info["holding_days"]
         has_harvested = bool(harvested_map.get(code, False))
+
+        pts = [p for p in dashboard.series(code) if str(p.get("nav_date") or "") <= today.isoformat()]
+        max_nav_age = int(runtime_policy.get("maximum_nav_age_calendar_days", 7))
+        own_sig = (
+            evaluate_satellite_fund_signal(
+                pts,
+                fund_code=code,
+                erp_pct=erp_pct,
+                is_defensive=False,
+                allow_bootstrap_anti_zombie=True,
+                minimum_observations=60,
+            )
+            if len(pts) >= 60
+            else {}
+        )
+        sig_ready = own_sig.get("status") == "ready" and bool(own_sig.get("nav_date"))
+        sig_stale = False
+        if sig_ready:
+            try:
+                sig_dt = date.fromisoformat(str(own_sig["nav_date"])[:10])
+                sig_stale = (today - sig_dt).days > max_nav_age
+            except ValueError:
+                sig_stale = True
+
+        if not sig_ready or sig_stale:
+            held_sat_tracking.append({
+                "fund_code": code,
+                "fund_name": pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code,
+                "market_value_cny": round(val, 2),
+                "weight_pct": round(val / denom * 100, 2),
+                "holding_days_est": hold_days,
+                "net_gain_pct": lot_info["net_gain_pct"],
+                "redemption_fee_rate": lot_info["redemption_fee_rate"],
+                "rsi_13": None,
+                "runup_60d_pct": None,
+                "above_ma20": None,
+                "lifecycle_action": "monitoring_blocked_missing_or_stale_nav",
+                "should_redeem": False,
+            })
+            warnings.append({
+                "code": "held_satellite_monitoring_degraded",
+                "message": (
+                    f"真实持仓卫星 {code}（{pos.get('fund_name') or code}）缺少本基金有效净值序列或净值过期"
+                    f"（状态：{own_sig.get('status', 'no_data')}，最新净值日：{own_sig.get('nav_date', '无')}），"
+                    "已阻断退出评估，严禁回退默认值或混用C类数据，请先同步该基金净值。"
+                ),
+            })
+            continue
+
+        cur_nav = float(own_sig["nav"])
+        ma20 = float(own_sig["ma_20"])
+        pullback_20_pct = abs(float(own_sig["pullback_20d_pct"]))
+        runup_60_pct = float(own_sig["rebound_from_trough_pct"])
+        cur_rsi = float(own_sig["rsi_13"])
+        vol_200 = float(own_sig["vol_200d_pct"]) / 100.0
+        ret_200 = float(own_sig["ret_200d_pct"]) / 100.0
 
         life = evaluate_satellite_position_lifecycle(
             holding_days=hold_days,
@@ -647,24 +904,42 @@ def evaluate_daily_kernel_6211(
             is_month_end_review=is_month_end_window,
             tier1_runup_min_pct=28.0 if v23_exit_enabled else 18.0,
             tier1_rsi_min=74.0 if v23_exit_enabled else 70.0,
+            tier1_min_net_gain_pct=12.0 if v23_exit_enabled else 10.0,
+            tier1_max_fee_rate=0.0005,
+            tier2_runup_min_pct=35.0 if v23_exit_enabled else 25.0,
+            tier2_rsi_min=78.0 if v23_exit_enabled else 75.0,
+            tier2_min_net_gain_pct=18.0 if v23_exit_enabled else 14.0,
+            tier2_max_fee_rate=0.005,
             enable_ma20_trailing_lock_from_15pct=v23_exit_enabled,
             enable_unharvested_30d_breakdown_stop=v23_exit_enabled,
+            net_gain_pct=lot_info["net_gain_pct"],
+            redemption_fee_rate=lot_info["redemption_fee_rate"],
+            require_net_gain_evidence_for_harvest=True,
         )
         held_sat_tracking.append({
             "fund_code": code,
-            "fund_name": pos.get("fund_name") or route.get("fund_name") or code,
+            "fund_name": pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code,
             "market_value_cny": round(val, 2),
             "weight_pct": round(val / denom * 100, 2),
             "holding_days_est": hold_days,
             "rsi_13": cur_rsi,
             "runup_60d_pct": runup_60_pct,
+            "net_gain_pct": lot_info["net_gain_pct"],
+            "redemption_fee_rate": lot_info["redemption_fee_rate"],
             "above_ma20": cur_nav >= ma20,
             "lifecycle_action": life["action"],
             "should_redeem": life["should_redeem"],
         })
+        if life["action"] == "hold_missing_net_gain_evidence":
+            warnings.append({
+                "code": "held_satellite_cost_evidence_missing",
+                "message": f"真实持仓卫星 {code}（{pos.get('fund_name') or code}）达到反弹与RSI门槛，但缺失建仓成本或净收益证据，已阻断止盈建议，请人工复核账面收益。",
+            })
         if life["should_redeem"]:
             frac = float(life["recommended_redeem_fraction"])
             redeem_cny = round(val * frac, 2)
+            gain_label = f"，净浮盈 +{lot_info['net_gain_pct']:.1f}%" if lot_info['net_gain_pct'] is not None else ""
+            fee_label = f"，赎回费率 {lot_info['redemption_fee_rate']*100:.2f}%" if lot_info['redemption_fee_rate'] is not None else ""
             instructions.append({
                 "rule_id": f"rule2_satellite_{life['action']}",
                 "priority": "P1 · 卫星止盈/清仓风控",
@@ -675,7 +950,7 @@ def evaluate_daily_kernel_6211(
                 "recommended_amount_cny": redeem_cny,
                 "funding_source": "赎回回流至活期宝 / 006932 短债",
                 "reason": (
-                    f"触发 v2.3 {life['action']}（估算持有 {hold_days} 天，60日反弹 +{runup_60_pct:.1f}%，"
+                    f"触发 v2.3 {life['action']}（估算持有 {hold_days} 天{gain_label}{fee_label}，60日反弹 +{runup_60_pct:.1f}%，"
                     f"RSI13={cur_rsi:.1f}，20日回撤 -{pullback_20_pct:.1f}%，建议赎回 {int(frac*100)}% 约 ¥{redeem_cny:.2f}）。"
                 ),
             })
@@ -759,10 +1034,34 @@ def evaluate_daily_kernel_6211(
     raw_candidates.sort(key=lambda x: (-x["score"], x["fund_code"]))
     remaining_monthly_slots = max(0, 2 - len(month_sat_triggered_codes))
     selected_satellites = []
+    funding_satellites = []
     seen_themes_today: set[str] = set()
     projected_active_sat_codes: set[str] = set(active_held_sat_codes)
+    projected_candidate_cash = remaining_discretionary_cash
+    projected_candidate_room = remaining_sat_room
+
+    def candidate_amount(cand, available_cash, available_room):
+        regime = evaluate_v23_dynamic_non_core_regime(
+            total_assets_cny=total_assets, erp_pct=erp_pct, gold_rsi_13=g_rsi,
+            gold_above_ma200=g_above_ma200, current_satellite_value_cny=sat_val,
+            current_bond_value_cny=bond_val, matured_free_bond_cny=bond_free_cny,
+            discretionary_wallet_cny=available_cash, wallet_buffer_target_cny=wallet_buffer_target,
+            stage1_pit_count=len(stage1_pit_routes), month_sat_buys_used=len(month_sat_triggered_codes),
+            sniper_score=cand["score"], channel_daily_cap_cny=cand["channel_daily_cap_cny"],
+            active_satellite_positions_count=len(active_held_sat_codes),
+            max_concurrent_satellite_positions=max_concurrent_sat_positions, strategy_version=active_version,
+        )
+        return round(min(regime["effective_tranche_cny"],
+                         max(0.0, single_sat_cap_cny - cand["held_val_cny"]),
+                         cand["channel_daily_cap_cny"], available_room), 2)
 
     for cand in raw_candidates:
+        if trade_evidence_error:
+            eliminated_candidates.append({
+                "fund_code": cand["fund_code"], "fund_name": cand["fund_name"], "score": cand["score"],
+                "filter_reason": "账户或当月流水未通过核验，暂停操作建议；本候选未占用新增持仓名额",
+            })
+            continue
         th = cand["theme_key"]
         if th in seen_themes_today:
             eliminated_candidates.append({
@@ -777,7 +1076,11 @@ def evaluate_daily_kernel_6211(
                 "fund_code": cand["fund_code"],
                 "fund_name": cand["fund_name"],
                 "score": cand["score"],
-                "filter_reason": f"超出卫星并发持仓 {max_concurrent_sat_positions} 只硬上限（今日已优先入选更高分新标的）",
+                "filter_reason": (
+                    f"现有持仓及待确认 {len(active_held_sat_codes)} 只，今日已有资金支持的拟新增 "
+                    f"{len(projected_active_sat_codes - active_held_sat_codes)} 只；合计达到 {max_concurrent_sat_positions} 只并发上限"
+                    "（拟新增尚非实际持仓，跨月不清空现有持仓名额）"
+                ),
             })
             continue
         if len(selected_satellites) >= remaining_monthly_slots:
@@ -788,13 +1091,28 @@ def evaluate_daily_kernel_6211(
                 "filter_reason": f"超出单月最多 2 只卫星配额（排名 #{len(selected_satellites) + 1}）",
             })
             continue
-        seen_themes_today.add(th)
-        projected_active_sat_codes.add(cand["fund_code"])
+        desired_preview = candidate_amount(cand, projected_candidate_cash, projected_candidate_room)
+        buy_preview = round(min(desired_preview, projected_candidate_cash), 2)
+        if buy_preview >= 100.0:
+            seen_themes_today.add(th)
+            projected_active_sat_codes.add(cand["fund_code"])
+            projected_candidate_cash = round(max(0.0, projected_candidate_cash - buy_preview), 2)
+            projected_candidate_room = round(max(0.0, projected_candidate_room - buy_preview), 2)
+        else:
+            eliminated_candidates.append({
+                "fund_code": cand["fund_code"], "fund_name": cand["fund_name"], "score": cand["score"],
+                "filter_reason": "当前可用机动现金或仓位额度不足以生成100元起的买入建议；未占用新增持仓名额",
+            })
+            if (desired_preview >= 100.0 and remaining_bond_redeemable >= 100.0
+                    and len(funding_satellites) < remaining_monthly_slots - len(selected_satellites)
+                    and len(funding_satellites) < max_concurrent_sat_positions - len(projected_active_sat_codes)):
+                funding_satellites.append(cand)
+            continue
         selected_satellites.append(cand)
 
-    if selected_satellites and sat_cap_room_cny >= 100.0:
-        desired_per_fund = []
-        for c in selected_satellites:
+    if (selected_satellites or funding_satellites) and remaining_sat_room >= 100.0:
+        total_shortfall = 0.0
+        for idx, cand in enumerate(selected_satellites + funding_satellites, 1):
             cand_regime = evaluate_v23_dynamic_non_core_regime(
                 total_assets_cny=total_assets,
                 erp_pct=erp_pct,
@@ -803,27 +1121,21 @@ def evaluate_daily_kernel_6211(
                 current_satellite_value_cny=sat_val,
                 current_bond_value_cny=bond_val,
                 matured_free_bond_cny=bond_free_cny,
-                discretionary_wallet_cny=discretionary_wallet,
+                discretionary_wallet_cny=remaining_discretionary_cash,
                 wallet_buffer_target_cny=wallet_buffer_target,
                 stage1_pit_count=len(stage1_pit_routes),
                 month_sat_buys_used=len(month_sat_triggered_codes),
-                sniper_score=c["score"],
-                channel_daily_cap_cny=c["channel_daily_cap_cny"],
+                sniper_score=cand["score"],
+                channel_daily_cap_cny=cand["channel_daily_cap_cny"],
                 active_satellite_positions_count=len(active_held_sat_codes),
                 max_concurrent_satellite_positions=max_concurrent_sat_positions,
                 strategy_version=active_version,
             )
-            desired_per_fund.append(
-                min(cand_regime["effective_tranche_cny"], max(0.0, single_sat_cap_cny - c["held_val_cny"]))
-            )
-        total_desired = min(sat_cap_room_cny, sum(desired_per_fund))
-        avail_from_wallet = min(discretionary_wallet, total_desired)
-        avail_from_bond = min(v23_regime["redeemable_bond_above_floor_cny"], max(0.0, total_desired - avail_from_wallet))
-        deployable_total = round(avail_from_wallet + avail_from_bond, 2)
-
-        if deployable_total >= 100.0:
-            per_fund_cny = round(deployable_total / len(selected_satellites), 2)
-            for idx, cand in enumerate(selected_satellites, 1):
+            single_room = max(0.0, single_sat_cap_cny - cand["held_val_cny"])
+            ch_cap = cand["channel_daily_cap_cny"]
+            desired_cny = round(min(cand_regime["effective_tranche_cny"], single_room, ch_cap, remaining_sat_room), 2)
+            buy_cny = round(min(desired_cny, remaining_discretionary_cash), 2)
+            if buy_cny >= 100.0:
                 instructions.append({
                     "rule_id": "rule3_satellite_stage2_entry",
                     "priority": f"P1 · 卫星二阶段右侧狙击 (排名 #{idx})",
@@ -832,13 +1144,9 @@ def evaluate_daily_kernel_6211(
                     "fund_name": cand["fund_name"],
                     "theme": cand["theme_label"],
                     "sniper_score": cand["score"],
-                    "recommended_amount_cny": per_fund_cny,
+                    "recommended_amount_cny": buy_cny,
                     "single_cap_7_5_pct_cny": single_sat_cap_cny,
-                    "funding_source": (
-                        f"活期宝机动池 ¥{per_fund_cny:.2f}"
-                        if avail_from_bond == 0
-                        else f"活期宝 ¥{avail_from_wallet/len(selected_satellites):.2f} + 赎回006932短债 ¥{avail_from_bond/len(selected_satellites):.2f}"
-                    ),
+                    "funding_source": f"活期宝机动池 ¥{buy_cny:.2f}",
                     "buffer_hold_alternative": (
                         f"若本月优先死守 ¥1,200 资金垫底线不动（当前超垫净结余 ¥{excess_above_buffer:.2f}，短债 ¥{bond_val:.2f}），可暂缓至下月发薪充值后执行。"
                         if excess_above_buffer < 100.0 and bond_free_cny < 100.0
@@ -847,9 +1155,32 @@ def evaluate_daily_kernel_6211(
                     "reason": (
                         f"通过 v2.3 右侧趋势保护、防僵尸门禁与同赛道去重（狙击分 {cand['score']} 分，60日回撤 {cand['dd_60d_pct']}%，"
                         f"谷底RSI {cand['min_rsi_60d']}，右侧反弹 +{cand['rebound_pct']}%，200日波动 {cand['vol_200d_pct']}%）。"
-                        f"按当前 ERP 三态耦合（{v23_regime['erp_regime_label']}）的 {v23_regime['sat_single_cap_pct']}% 单只上限（¥{single_sat_cap_cny:.0f}）与 {v23_regime['sat_total_cap_pct']}% 总上限（¥{sat_total_cap_cny:.0f}）核定金额。"
+                        f"按单只上限 ¥{single_sat_cap_cny:.0f}（剩余额度 ¥{single_room:.2f}）、渠道限额 ¥{ch_cap:.0f} 及组合剩余上限 ¥{remaining_sat_room:.2f} 严格核定。"
                     ),
                 })
+                remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - buy_cny), 2)
+                remaining_sat_room = round(max(0.0, remaining_sat_room - buy_cny), 2)
+                shortfall = round(max(0.0, desired_cny - buy_cny), 2)
+            else:
+                shortfall = desired_cny
+            total_shortfall = round(total_shortfall + shortfall, 2)
+
+        if total_shortfall >= 100.0 and remaining_bond_redeemable >= 100.0:
+            bond_funding_amt = round(min(total_shortfall, remaining_bond_redeemable), 2)
+            instructions.append({
+                "rule_id": "rule3_bond_funding_for_satellite",
+                "priority": "P1.1 · 卫星头寸短债调仓补水",
+                "action": "redeem",
+                "fund_code": "006932",
+                "fund_name": "平安0-3年政策性金融债A",
+                "recommended_amount_cny": bond_funding_amt,
+                "funding_source": "超 10% 底仓的满 30 天免赎费短债转入活期宝",
+                "reason": (
+                    f"今日入选卫星产生资金缺口 ¥{total_shortfall:.2f}；从 006932 短债赎回 ¥{bond_funding_amt:.2f} 补充活期宝，"
+                    "赎回款预计 T+1/T+2 到账后方可动用，今日严禁在未到账现金上提前透支申购。"
+                ),
+            })
+            remaining_bond_redeemable = round(max(0.0, remaining_bond_redeemable - bond_funding_amt), 2)
 
     # --- RULE 3.5: Stage-1 Proactive Ammo Pre-load (T+2 Settlement Bridge) ---
     if v23_regime["should_preload_ammo"] and not any(i["rule_id"] == "rule3_satellite_stage2_entry" for i in instructions):
@@ -904,22 +1235,24 @@ def evaluate_daily_kernel_6211(
         "last_cn_boost_date": runtime_state.get("last_cn_boost_date"),
         "last_us_boost_date": runtime_state.get("last_us_boost_date"),
     }
-    if core_boost_triggered and not instructions:
-        boost_avail = min(discretionary_wallet, 1000.0)
+    if core_boost_triggered and not any(i.get("action") == "buy" and str(i.get("rule_id", "")).startswith("rule3_satellite_") for i in instructions):
+        boost_avail = min(remaining_discretionary_cash, 1000.0)
         if boost_avail >= 200.0:
+            boost_amt = round(boost_avail * 0.60, 2)
             instructions.append({
                 "rule_id": "rule4_core_deep_value_boost",
                 "priority": "P1.5 · A股核心大底暴击",
                 "action": "buy",
                 "fund_code": "110020",
                 "fund_name": "易方达沪深300ETF联接A",
-                "recommended_amount_cny": round(boost_avail * 0.60, 2),
+                "recommended_amount_cny": boost_amt,
                 "funding_source": "活期宝机动池 (暴击60%配比)",
                 "reason": (
                     f"沪深300 ERP 达 {erp_pct}% >= 6.15%，60日回撤 -{csi_dd_pct:.1f}%、谷底RSI {csi_min_rsi:.1f}，"
                     f"且右侧企稳反弹 +{csi_rebound_pct:.1f}% 落入 2%~8% 区间，触发核心大底暴击。"
                 ),
             })
+            remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - boost_amt), 2)
 
     # --- RULE 5: Month-End Sweep (25th ~ 28th) Scheme 3 Gold 7.5% Center & Coupled Short Bond Reservoir ---
     target_gold_pct = v23_regime["target_gold_pct"]
@@ -946,27 +1279,25 @@ def evaluate_daily_kernel_6211(
                         "funding_source": "赎回超 7.5% 中枢部分回流 006932 短债",
                         "reason": f"黄金占比 {sleeves['gold']['weight_pct']}% > 9% 且 RSI13={g_rsi:.1f} >= 75 极度过热。",
                     })
-            elif gold_gap_cny >= 100.0 and excess_above_buffer >= 200.0:
-                g_buy = round(min(excess_above_buffer * 0.60, gold_gap_cny, 1200.0), 2)
-                if g_buy >= 100.0:
-                    instructions.append({
-                        "rule_id": "rule5_month_end_gold_gap",
-                        "priority": "P2 · 月末黄金 7.5% 中枢优先补缺",
-                        "action": "buy",
-                        "fund_code": "000216",
-                        "fund_name": "华安黄金ETF联接A",
-                        "recommended_amount_cny": g_buy,
-                        "funding_source": "超出 ¥1,200 缓冲垫的月末结余 (优先分配上限 60% / ¥1,200)",
-                        "reason": f"月末归集窗口：{gold_regime_label}，黄金目标缺口 ¥{gold_gap_cny:.2f}，按方案3缺口优先制补齐。",
-                    })
+            else:
+                curr_excess_above_buffer = round(max(0.0, remaining_discretionary_cash - wallet_buffer_target), 2)
+                if gold_gap_cny >= 100.0 and curr_excess_above_buffer >= 200.0:
+                    g_buy = round(min(curr_excess_above_buffer * 0.60, gold_gap_cny, 1200.0, remaining_discretionary_cash), 2)
+                    if g_buy >= 100.0:
+                        instructions.append({
+                            "rule_id": "rule5_month_end_gold_gap",
+                            "priority": "P2 · 月末黄金 7.5% 中枢优先补缺",
+                            "action": "buy",
+                            "fund_code": "000216",
+                            "fund_name": "华安黄金ETF联接A",
+                            "recommended_amount_cny": g_buy,
+                            "funding_source": "超出 ¥1,200 缓冲垫的月末结余 (优先分配上限 60% / ¥1,200)",
+                            "reason": f"月末归集窗口：{gold_regime_label}，黄金目标缺口 ¥{gold_gap_cny:.2f}，按方案3缺口优先制补齐。",
+                        })
+                        remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - g_buy), 2)
         if not sweep_status["bond_swept"]:
-            after_gold_excess = round(
-                excess_above_buffer - sum(
-                    i["recommended_amount_cny"] for i in instructions if i["rule_id"] == "rule5_month_end_gold_gap"
-                ),
-                2,
-            )
-            rem_for_bond = round(min(max(0.0, after_gold_excess - extra_sweep_ammo_cny), bond_gap_cny), 2)
+            after_gold_excess = round(max(0.0, remaining_discretionary_cash - wallet_buffer_target), 2)
+            rem_for_bond = round(min(max(0.0, after_gold_excess - extra_sweep_ammo_cny), bond_gap_cny, remaining_discretionary_cash), 2)
             if rem_for_bond >= 100.0:
                 instructions.append({
                     "rule_id": "rule5_month_end_bond_sweep",
@@ -980,6 +1311,21 @@ def evaluate_daily_kernel_6211(
                         f"每月 25~28 日按 v2.3.1 三态耦合目标（短债动态目标 {bond_target_pct:.1f}%，缺口 ¥{bond_gap_cny:.0f}）归集闲置现金至 006932 短债。"
                     ),
                 })
+                remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - rem_for_bond), 2)
+
+    # Cash & limit conservation gate: verify no overspend of wallet cash, no intrusion on core DCA reserve,
+    # and all single fund / channel caps are strictly respected.
+    total_buy_cny = round(sum(i["recommended_amount_cny"] for i in instructions if i.get("action") == "buy"), 2)
+    if total_buy_cny > discretionary_wallet + 0.01:
+        raise AssertionError(
+            f"资金守恒校验失败：当日申购建议总额 ¥{total_buy_cny:.2f} 超出可用活期宝机动池 ¥{discretionary_wallet:.2f}"
+        )
+    # An existing funding shortfall is reported above, not a calculation failure.
+    # Any positive buy must still leave the full core reserve untouched.
+    if total_buy_cny > 0 and (effective_wallet_cash - total_buy_cny) < (reserved_for_core - 0.01):
+        raise AssertionError(
+            f"定投预留保护失败：当日申购扣减后活期宝 ¥{effective_wallet_cash - total_buy_cny:.2f} 低于定投预留 ¥{reserved_for_core:.2f}"
+        )
 
     # Top-5 overall sniper leaderboard for visibility
     all_ranked_routes = sorted(
@@ -1003,6 +1349,9 @@ def evaluate_daily_kernel_6211(
 
     if trade_evidence_error:
         instructions.clear()
+        selected_satellites.clear()
+        total_buy_cny = 0.0
+        remaining_discretionary_cash = discretionary_wallet
         warnings.append({"code": "trade_evidence_unavailable", "message": trade_evidence_error + "；今日暂停自动生成申赎清单，请人工核对。"})
 
     trade_advice_allowed = bool(runtime_policy.get("satellite_trade_advice_allowed", False))
@@ -1037,6 +1386,7 @@ def evaluate_daily_kernel_6211(
         "window_phase": "月末归集窗口 (25~28日)" if is_month_end_window else "月内机动待命期 (1~24日)",
         "action_required": bool(instructions or warnings),
         "account": {
+            "refresh_status": "failed" if account_refresh_error else "current" if require_current_account_snapshot else "archived",
             "snapshot_as_of": snap_as_of,
             "fund_value_cny": round(fund_value, 2),
             "snapshot_wallet_cash_cny": round(snap_cash, 2),
@@ -1047,6 +1397,10 @@ def evaluate_daily_kernel_6211(
             "discretionary_wallet_cny": discretionary_wallet,
             "wallet_buffer_target_cny": wallet_buffer_target,
             "excess_above_buffer_cny": excess_above_buffer,
+            "total_recommended_buys_cny": total_buy_cny,
+            "remaining_discretionary_cash_cny": round(remaining_discretionary_cash, 2),
+            "post_trade_wallet_cash_cny": round(effective_wallet_cash - total_buy_cny, 2),
+            "cash_conservation_verified": True,
         },
         "dca_schedule": dca_schedule,
         "sleeves": sleeves,
@@ -1055,6 +1409,13 @@ def evaluate_daily_kernel_6211(
             "sat_buys_used": len(month_sat_triggered_codes),
             "sat_buys_limit": 2,
             "active_sat_positions_count": len(active_held_sat_codes),
+            "active_sat_codes": sorted(active_held_sat_codes),
+            "pending_sat_codes": sorted(pending_buy_sat_codes),
+            "proposed_new_sat_codes": sorted({
+                i["fund_code"] for i in instructions
+                if i.get("rule_id") == "rule3_satellite_stage2_entry"
+                and i["fund_code"] not in active_held_sat_codes
+            }),
             "max_concurrent_sat_positions": max_concurrent_sat_positions,
             "sat_triggered_codes": sorted(month_sat_triggered_codes),
             "sat_triggered_themes": sorted(month_sat_triggered_themes),

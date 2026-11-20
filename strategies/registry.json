@@ -451,7 +451,7 @@
         "status": "converged_v2_3_3_focused_satellite_manual_trial_backtest",
         "disposition": "display_current_trial_with_human_broker_execution_only",
         "primary_report_path": "strategies/proposals/cashflow_6211_converged_v2_3_3_review.md",
-        "primary_report_sha256": "53888f96386283cf693e78ac74587aa29a9c78e3a92f424a285e79687e8b8367",
+        "primary_report_sha256": "2963b4b0b519c5ee65cc85d9b996e6887f5a95d9112a9bd6e242af524155730a",
         "historical_visibility": "historical_visibility_assumed",
         "prospective_oos": "less_than_12_months",
         "manual_operation": "user_executes_broker_trades_after_review"

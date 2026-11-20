@@ -12,6 +12,54 @@ from invest_agent.decision.kernel_6211 import (
 
 
 class Kernel6211Tests(unittest.TestCase):
+    def test_new_month_distinguishes_held_funded_proposals_and_unfunded_candidates(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        from invest_agent.web.core_dca_service import CoreDcaService
+        root = Path(__file__).resolve().parents[1]
+        satellite_data = Dashboard(root).satellite_industries()
+        order = {'022184': 80.0, '017654': 75.0, '014002': 70.0}
+        for route in satellite_data['candidate_routes']:
+            code = route['fund_code']
+            route['signal'] = {**route.get('signal', {}), 'status': 'ready',
+                               'stage': 'stage2_entry_confirmed' if code in order else 'neutral',
+                               'odds_score': order.get(code, 0), 'anti_zombie_pass': True,
+                               'above_ma20': True}
+            route['advisory_signal_allowed'] = True
+            route['channel_verification'] = {'maximum_single_purchase_cny': 10000}
+        for cash, refresh_error in ((0, None), (1000, None), (1000, 'fixture refresh failed')):
+            with self.subTest(cash=cash, refresh_error=refresh_error):
+                snapshot = {'as_of': '2026-11-02T08:29:00+08:00', 'quality_status': 'pass',
+                    'cash': str(cash), 'total_fund_value': '9000',
+                    'positions': [{'fund_code': c, 'market_value': str(v)}
+                                  for c, v in [('110020', 8000), ('020893', 500), ('016665', 500)]],
+                    'trade_reconciliation': {'month': '2026-11', 'source': 'thsfund_trade_list_read_only',
+                                             'by_fund': [], 'recent_orders': []}}
+                with (
+                    patch.object(Dashboard, 'portfolios', return_value=[snapshot]),
+                    patch.object(Dashboard, 'satellite_industries', return_value=deepcopy(satellite_data)),
+                    patch.object(CoreDcaService, 'current', return_value={'plans': [], 'locked': True}),
+                    patch('invest_agent.decision.kernel_6211.FundIdentityRegistry.check',
+                          return_value={'status': 'verified'}),
+                ):
+                    summary = evaluate_daily_kernel_6211(root, persist=False,
+                        now=datetime(2026, 11, 2, 8, 30, tzinfo=ZoneInfo('Asia/Shanghai')),
+                        require_current_account_snapshot=True, account_refresh_error=refresh_error)
+                state = summary['monthly_state']
+                self.assertEqual(state['sat_buys_used'], 0)
+                self.assertEqual(state['active_sat_positions_count'], 2)
+                self.assertEqual(state['active_sat_codes'], ['016665', '020893'])
+                reasons = [r['filter_reason'] for r in summary['stage2_eliminated_candidates']]
+                if cash == 0 or refresh_error:
+                    self.assertEqual(summary['stage2_selected_candidates'], [])
+                    self.assertEqual(state['proposed_new_sat_codes'], [])
+                    self.assertFalse(any('并发上限' in reason for reason in reasons))
+                    self.assertFalse(any(i['action'] == 'buy' for i in summary['instructions']))
+                else:
+                    self.assertEqual(state['proposed_new_sat_codes'], ['022184'])
+                    self.assertTrue(any('今日已有资金支持的拟新增 1 只' in reason for reason in reasons))
+
     def test_pending_buy_in_full_monthly_aggregate_uses_a_slot(self):
         tr = {"status": "connected", "month": "2026-10", "source": "thsfund_trade_list_read_only",
               "by_fund": [{"fund_code": "020893", "buy_cny": "600.00", "pending_cny": "600.00"}],
@@ -56,8 +104,13 @@ class Kernel6211Tests(unittest.TestCase):
         self.assertTrue(any(w["code"] == "trade_evidence_unavailable" for w in summary["warnings"]))
 
     def test_dynamic_rebound_gate_alignment_with_backtest(self):
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
         root = Path(__file__).resolve().parents[1]
-        summary = evaluate_daily_kernel_6211(root, persist=False)
+        snapshot = next(p for p in Dashboard(root).portfolios() if p["as_of"].startswith("2026-10-23"))
+        with patch.object(Dashboard, "portfolios", return_value=[snapshot]):
+            summary = evaluate_daily_kernel_6211(
+                root, persist=False, now=datetime(2026, 10, 26, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")))
         mr = summary["market_regime"]
         # Under current local market data (ERP=6.15%), dynamic rebound gate must be 2.0%
         self.assertGreaterEqual(mr["csi300_erp_pct"], 5.80)
@@ -65,6 +118,7 @@ class Kernel6211Tests(unittest.TestCase):
         self.assertEqual(mr["backtest_dynamic_rebound_min_pct"], 2.0)
         # Warning rebound_gate_mismatch must be completely resolved
         self.assertFalse(any(w.get("code") == "rebound_gate_mismatch" for w in summary["warnings"]))
+
         # Research scores and trade advice are enabled under the unlocked runtime policy.
         self.assertTrue(summary['satellite_scoring']['enabled'])
         self.assertTrue(summary['satellite_scoring']['trade_advice_allowed'])
@@ -82,6 +136,44 @@ class Kernel6211Tests(unittest.TestCase):
         self.assertEqual(ms["sat_buys_used"], 2)
         self.assertEqual(sorted(ms["sat_triggered_codes"]), ["016665", "020893"])
         self.assertEqual(summary["stage2_selected_candidates"], [])
+
+    def test_underfunded_new_month_reports_shortfall_without_spending_expected_proceeds(self):
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        from invest_agent.web.core_dca_service import CoreDcaService
+        root = Path(__file__).resolve().parents[1]
+        for bond_value in (0, 1000):
+            with self.subTest(bond_value=bond_value):
+                snapshot = {
+                    "as_of": "2026-11-01T23:00:00+08:00",
+                    "cash": "318.04", "total_fund_value": str(bond_value),
+                    "positions": ([{"fund_code": "006932", "market_value": str(bond_value),
+                                   "fund_name": "平安0-3年政策性金融债A"}] if bond_value else []),
+                    "trade_reconciliation": {"month": "2026-11", "source": "thsfund_trade_list_read_only",
+                                             "by_fund": [], "recent_orders": []},
+                }
+                with (
+                    patch.object(Dashboard, "portfolios", return_value=[snapshot]),
+                    patch("invest_agent.decision.kernel_6211.FundIdentityRegistry.check",
+                          return_value={"status": "verified"}),
+                    patch.object(CoreDcaService, "current", return_value={
+                        "plans": [{"fund_code": "110020", "cadence": "daily", "amount_cny": 100}],
+                        "locked": True,
+                    }),
+                ):
+                    summary = evaluate_daily_kernel_6211(
+                        root, now=datetime(2026, 11, 2, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")),
+                        persist=False,
+                    )
+                account = summary["account"]
+                self.assertGreater(account["reserved_for_remaining_dca_cny"], 318.04)
+                self.assertEqual(account["total_recommended_buys_cny"], 0)
+                self.assertEqual(account["post_trade_wallet_cash_cny"], 318.04)
+                self.assertEqual(account["pending_topup_cny"], 0)
+                self.assertTrue(any(w["code"] == "wallet_below_dca_reserve" for w in summary["warnings"]))
+                self.assertFalse(any(i["action"] == "buy" for i in summary["instructions"]))
+                if bond_value:
+                    self.assertTrue(any(i["rule_id"] == "rule1_wallet_replenish" for i in summary["instructions"]))
 
     def test_new_C_share_monthly_purchase_evidence_is_not_lost(self):
         tr={'status':'connected','month':'2026-10','source':'thsfund_trade_list_read_only',
@@ -118,6 +210,276 @@ class Kernel6211Tests(unittest.TestCase):
         status = _month_end_sweep_status(tr, date(2026, 10, 26))
         self.assertTrue(status["gold_swept"])
         self.assertFalse(status["bond_swept"])
+
+    def test_issue1_held_non_candidate_share_uses_own_nav_and_warns_when_missing(self):
+        root = Path(__file__).resolve().parents[1]
+        summary = evaluate_daily_kernel_6211(root, persist=False)
+        tracked = {item["fund_code"]: item for item in summary["held_satellite_tracking"]}
+        self.assertIn("020893", tracked)
+        # 020893 is an A-share held position not in the 19 C-share candidate pool;
+        # it must be evaluated using 020893's own NAV series (RSI ~54.8, runup ~17.2%), not 50.0 / 0.0 defaults.
+        self.assertNotEqual(tracked["020893"]["rsi_13"], 50.0)
+        self.assertGreater(tracked["020893"]["runup_60d_pct"], 10.0)
+
+        # If a held satellite has missing/insufficient NAV history, kernel must emit a warning and not fake defaults.
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        orig_series = Dashboard.series
+
+        def completeness_series(self_dash, code):
+            if code == "020893":
+                return []
+            return orig_series(self_dash, code)
+
+        with patch.object(Dashboard, "series", completeness_series):
+            degraded = evaluate_daily_kernel_6211(root, persist=False)
+        self.assertTrue(any(w["code"] == "held_satellite_monitoring_degraded" for w in degraded["warnings"]))
+        tracked_deg = {item["fund_code"]: item for item in degraded["held_satellite_tracking"]}
+        self.assertIsNone(tracked_deg["020893"]["rsi_13"])
+
+    def test_issue2_intraday_cash_conservation_never_double_spends_across_satellite_and_month_end_gold(self):
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        from invest_agent.web.core_dca_service import CoreDcaService
+        root = Path(__file__).resolve().parents[1]
+        fake_snap = {
+            "as_of": "2026-10-25T23:00:00+08:00",
+            "cash": "3000.00",
+            "total_fund_value": "97000.00",
+            "total_assets": "100000.00",
+            "positions": [
+                {"fund_code": "110020", "fund_name": "易方达沪深300ETF联接A", "market_value": "97000.00", "shares": "50000", "weight": "0.97"},
+            ],
+            "trade_reconciliation": {
+                "status": "connected",
+                "month": "2026-10",
+                "source": "thsfund_trade_list_read_only",
+                "by_fund": [],
+                "recent_orders": [],
+            },
+        }
+        orig_sat = Dashboard.satellite_industries
+
+        def fake_sat(self_dash):
+            data = orig_sat(self_dash)
+            for r in data["candidate_routes"]:
+                if r["fund_code"] == "007818":
+                    r["advisory_signal_allowed"] = True
+                    r["channel_verification"] = {"maximum_single_purchase_cny": 100000.0, "current": True, "status": "open"}
+                    r["signal"] = {
+                        **r.get("signal", {}),
+                        "status": "ready",
+                        "stage": "stage2_entry_confirmed",
+                        "odds_score": 78.0,
+                        "anti_zombie_pass": True,
+                        "above_ma20": True,
+                        "rsi_13": 32.0,
+                        "min_rsi_60d": 22.0,
+                        "dd_60d_pct": -18.5,
+                        "rebound_from_trough_pct": 3.5,
+                        "vol_200d_pct": 35.0,
+                        "ret_200d_pct": 12.0,
+                        "nav_date": "2026-10-24",
+                    }
+                else:
+                    r["signal"] = {**r.get("signal", {}), "stage": "neutral"}
+            data["defensive_signals"]["gold_000216"] = {"rsi_13": 55.0, "above_ma200": True}
+            return data
+
+        with (
+            patch.object(Dashboard, "portfolios", return_value=[fake_snap]),
+            patch.object(Dashboard, "satellite_industries", fake_sat),
+            patch.object(CoreDcaService, "current", return_value={"plans": [], "locked": True}),
+        ):
+            summary = evaluate_daily_kernel_6211(
+                root,
+                now=datetime(2026, 10, 26, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")),
+                persist=False,
+            )
+        buy_insts = [i for i in summary["instructions"] if i["action"] == "buy"]
+        total_buy = round(sum(i["recommended_amount_cny"] for i in buy_insts), 2)
+        self.assertLessEqual(total_buy, 3000.0)
+        # Satellite takes 2800, leaving only 200 (< 1200 wallet buffer), so month-end gold buy must be 0
+        self.assertEqual(len(buy_insts), 1)
+        self.assertEqual(buy_insts[0]["fund_code"], "007818")
+        self.assertEqual(buy_insts[0]["recommended_amount_cny"], 2800.0)
+
+    def test_issue3_pending_confirmation_buy_occupies_concurrent_slot_and_theme(self):
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        from invest_agent.web.core_dca_service import CoreDcaService
+        root = Path(__file__).resolve().parents[1]
+        # 2 confirmed held satellites (007301, 020894) + 1 pending_confirmation buy (016665 in by_fund / recent_orders)
+        fake_snap = {
+            "as_of": "2026-10-25T23:00:00+08:00",
+            "cash": "5000.00",
+            "total_fund_value": "95000.00",
+            "total_assets": "100000.00",
+            "positions": [
+                {"fund_code": "110020", "fund_name": "易方达沪深300ETF联接A", "market_value": "91000.00", "shares": "50000", "weight": "0.91"},
+                {"fund_code": "007301", "fund_name": "国联安中证全指半导体产品与设备ETF联接C", "market_value": "2000.00", "shares": "1000", "weight": "0.02", "holding_income": "100.00"},
+                {"fund_code": "020894", "fund_name": "天弘国证机器人产业ETF发起联接C", "market_value": "2000.00", "shares": "1000", "weight": "0.02", "holding_income": "100.00"},
+            ],
+            "trade_reconciliation": {
+                "status": "connected",
+                "month": "2026-10",
+                "source": "thsfund_trade_list_read_only",
+                "by_fund": [
+                    {"fund_code": "016665", "buy_cny": "1500.00", "pending_cny": "1500.00", "sell_cny": "0.00", "latest_status": "pending_confirmation"},
+                ],
+                "recent_orders": [
+                    {"accept_date": "2026-10-24", "fund_code": "016665", "trade_type": "buy", "amount_cny": "1500.00", "status": "pending_confirmation"},
+                ],
+            },
+        }
+        orig_sat = Dashboard.satellite_industries
+
+        def fake_sat(self_dash):
+            data = orig_sat(self_dash)
+            for r in data["candidate_routes"]:
+                if r["fund_code"] == "007818":
+                    r["advisory_signal_allowed"] = True
+                    r["channel_verification"] = {"maximum_single_purchase_cny": 100000.0, "current": True, "status": "open"}
+                    r["signal"] = {
+                        **r.get("signal", {}),
+                        "status": "ready",
+                        "stage": "stage2_entry_confirmed",
+                        "odds_score": 79.0,
+                        "anti_zombie_pass": True,
+                        "above_ma20": True,
+                        "rsi_13": 30.0,
+                        "min_rsi_60d": 20.0,
+                        "dd_60d_pct": -20.0,
+                        "rebound_from_trough_pct": 3.2,
+                        "vol_200d_pct": 36.0,
+                        "ret_200d_pct": 10.0,
+                        "nav_date": "2026-10-24",
+                    }
+                else:
+                    r["signal"] = {**r.get("signal", {}), "stage": "neutral"}
+            return data
+
+        with (
+            patch.object(Dashboard, "portfolios", return_value=[fake_snap]),
+            patch.object(Dashboard, "satellite_industries", fake_sat),
+            patch.object(CoreDcaService, "current", return_value={"plans": [], "locked": True}),
+        ):
+            summary = evaluate_daily_kernel_6211(
+                root,
+                now=datetime(2026, 10, 25, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")),
+                persist=False,
+            )
+        self.assertEqual(summary["monthly_state"]["active_sat_positions_count"], 3)
+        self.assertEqual(summary["stage2_selected_candidates"], [])
+        self.assertFalse(any(i["fund_code"] == "007818" for i in summary["instructions"]))
+
+    def test_issue4_per_fund_allocation_respects_individual_single_cap_and_channel_cap(self):
+        from unittest.mock import patch
+        from invest_agent.web.read_model import Dashboard
+        from invest_agent.web.core_dca_service import CoreDcaService
+        root = Path(__file__).resolve().parents[1]
+        # Total assets = 100,000, single cap (9%) = 9,000.
+        # 007301 already held at 8,500 (remaining single room = 500). 007818 held at 0 (desired = 2,800).
+        fake_snap = {
+            "as_of": "2026-10-25T23:00:00+08:00",
+            "cash": "6000.00",
+            "total_fund_value": "94000.00",
+            "total_assets": "100000.00",
+            "positions": [
+                {"fund_code": "110020", "fund_name": "易方达沪深300ETF联接A", "market_value": "85500.00", "shares": "50000", "weight": "0.855"},
+                {"fund_code": "007301", "fund_name": "国联安中证全指半导体产品与设备ETF联接C", "market_value": "8500.00", "shares": "4000", "weight": "0.085", "holding_income": "400.00"},
+            ],
+            "trade_reconciliation": {
+                "status": "connected",
+                "month": "2026-10",
+                "source": "thsfund_trade_list_read_only",
+                "by_fund": [],
+                "recent_orders": [],
+            },
+        }
+        orig_sat = Dashboard.satellite_industries
+
+        def fake_sat(self_dash):
+            data = orig_sat(self_dash)
+            for r in data["candidate_routes"]:
+                if r["fund_code"] in {"007301", "007818"}:
+                    r["advisory_signal_allowed"] = True
+                    r["channel_verification"] = {"maximum_single_purchase_cny": 100000.0, "current": True, "status": "open"}
+                    r["signal"] = {
+                        **r.get("signal", {}),
+                        "status": "ready",
+                        "stage": "stage2_entry_confirmed",
+                        "odds_score": 76.0 if r["fund_code"] == "007301" else 75.0,
+                        "anti_zombie_pass": True,
+                        "above_ma20": True,
+                        "rsi_13": 32.0,
+                        "min_rsi_60d": 22.0,
+                        "dd_60d_pct": -18.5,
+                        "rebound_from_trough_pct": 3.5,
+                        "vol_200d_pct": 35.0,
+                        "ret_200d_pct": 12.0,
+                        "nav_date": "2026-10-24",
+                    }
+                else:
+                    r["signal"] = {**r.get("signal", {}), "stage": "neutral"}
+            return data
+
+        with (
+            patch.object(Dashboard, "portfolios", return_value=[fake_snap]),
+            patch.object(Dashboard, "satellite_industries", fake_sat),
+            patch.object(CoreDcaService, "current", return_value={"plans": [], "locked": True}),
+        ):
+            summary = evaluate_daily_kernel_6211(
+                root,
+                now=datetime(2026, 10, 25, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")),
+                persist=False,
+            )
+        buys = {i["fund_code"]: i["recommended_amount_cny"] for i in summary["instructions"] if i["action"] == "buy"}
+        self.assertEqual(buys.get("007301"), 500.0)
+        self.assertEqual(buys.get("007818"), 2800.0)
+
+    def test_issue5_exit_thresholds_match_v233_spec_and_require_real_net_gain(self):
+        from invest_agent.strategies.cashflow_6211 import evaluate_satellite_position_lifecycle
+        # 5A: Holding 10d, runup 30%, RSI 76 -> below v2.3.3 extreme threshold (35% / RSI 78 / net gain 18%)
+        res_5a = evaluate_satellite_position_lifecycle(
+            holding_days=10,
+            position_value_cny=2000.0,
+            runup_60d_pct=30.0,
+            current_rsi_13=76.0,
+            current_nav=1.30,
+            ma20_nav=1.15,
+            tier1_runup_min_pct=28.0,
+            tier1_rsi_min=74.0,
+            tier1_min_net_gain_pct=12.0,
+            tier2_runup_min_pct=35.0,
+            tier2_rsi_min=78.0,
+            tier2_min_net_gain_pct=18.0,
+            net_gain_pct=20.0,
+            enable_ma20_trailing_lock_from_15pct=True,
+            enable_unharvested_30d_breakdown_stop=True,
+        )
+        self.assertFalse(res_5a["should_redeem"])
+
+        # 5B: Holding 45d, runup 30% from 60d trough & RSI 75, BUT account position is at a loss (-3.5% net gain)
+        res_5b = evaluate_satellite_position_lifecycle(
+            holding_days=45,
+            position_value_cny=2000.0,
+            runup_60d_pct=30.0,
+            current_rsi_13=75.0,
+            current_nav=1.30,
+            ma20_nav=1.15,
+            tier1_runup_min_pct=28.0,
+            tier1_rsi_min=74.0,
+            tier1_min_net_gain_pct=12.0,
+            tier2_runup_min_pct=35.0,
+            tier2_rsi_min=78.0,
+            tier2_min_net_gain_pct=18.0,
+            net_gain_pct=-3.5,
+            enable_ma20_trailing_lock_from_15pct=True,
+            enable_unharvested_30d_breakdown_stop=True,
+        )
+        self.assertFalse(res_5b["should_redeem"])
+        self.assertEqual(res_5b["action"], "hold_insufficient_net_gain")
 
 
 if __name__ == "__main__":
