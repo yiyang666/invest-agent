@@ -211,4 +211,4 @@ v0.2.0保留为买入型消融基线，不在同一版本内追加卖出。研�
 
 因此本版本的 `R` 是新增风险预算软目标，不是既有总账户仓位的强制上限。真正的总账户风险上限必须具备卖出执行器，并作为更高复杂度的独立版本接受增量检验。
 
-详细状态机、公平比较和门禁见 `hierarchical_risk_budget_valuation_redemption_extension_v0_3_0.md` 与 `ADR-0024`。真实赎回继续关闭。
+详细状态机、公平比较和门禁见 `hierarchical_risk_budget_valuation_redemption_extension_v0_3_0.md`（原 ADR-0024 已移除，见 Git 历史）。真实赎回继续关闭。
