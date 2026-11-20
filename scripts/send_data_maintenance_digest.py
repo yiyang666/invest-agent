@@ -1,15 +1,13 @@
-"""Send one evidence-bound nightly maintenance and portfolio card to the authorized group."""
+"""Legacy maintenance-card preview. Delivery moved to the unified morning brief."""
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 import json
 from pathlib import Path
 import sqlite3
-import subprocess
 import sys
-from zoneinfo import ZoneInfo
 
 from build_notification_card import build_card, build_portfolio_card
 
@@ -96,6 +94,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    if not args.dry_run:
+        print('Holdings delivery retired; the 08:40 brief covers markets, system operation and recommendations.', file=sys.stderr)
+        return 2
     report = json.loads(args.report.read_text(encoding="utf-8"))
     run_at = datetime.fromisoformat(report["run_at"])
     day = run_at.date().isoformat()
@@ -105,40 +106,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(json.dumps(card, ensure_ascii=False))
         return 0
-    age = datetime.now(ZoneInfo("Asia/Shanghai")) - run_at
-    if age < timedelta(minutes=-5) or age > timedelta(hours=6):
-        print("Refusing to send a historical maintenance report", file=sys.stderr)
-        return 2
-    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
-    ledger = LEDGER_DIR / f"data-maintenance-notification-{day}.json"
-    if ledger.exists():
-        print("Notification already attempted; inspect ledger before any resend", file=sys.stderr)
-        return 2
-    ledger.write_text(json.dumps({"status": "attempting", "date": day}, ensure_ascii=False), encoding="utf-8")
-    ledger.chmod(0o600)
-    try:
-        result = subprocess.run(
-            ["lark-cli", "im", "+messages-send", "--as", "bot", "--chat-id", CHAT_ID,
-             "--msg-type", "interactive", "--content", json.dumps(card, ensure_ascii=False),
-             "--idempotency-key", "invest-data-maintenance-" + day],
-            capture_output=True, text=True, timeout=90, check=False,
-        )
-        try:
-            response = json.loads(result.stdout)
-        except ValueError:
-            response = {}
-        success = result.returncode == 0 and response.get("ok") is True
-        status = "sent" if success else "unknown_or_failed"
-        ledger.write_text(json.dumps({"status": status, "date": day,
-                                      "message_id": response.get("data", {}).get("message_id")},
-                                     ensure_ascii=False), encoding="utf-8")
-        print("FEISHU_STATUS=" + status)
-        return 0 if success else 1
-    except subprocess.TimeoutExpired:
-        ledger.write_text(json.dumps({"status": "unknown_or_failed", "date": day},
-                                     ensure_ascii=False), encoding="utf-8")
-        print("FEISHU_STATUS=unknown_or_failed", file=sys.stderr)
-        return 1
 
 
 if __name__ == "__main__":

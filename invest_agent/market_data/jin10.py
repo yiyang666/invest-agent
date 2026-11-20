@@ -149,6 +149,7 @@ class Jin10McpClient:
         token_environment_variable: str = "JIN10_MCP_TOKEN",
         timeout_seconds: float = 30.0,
         session: requests.Session | None = None,
+        token: str | None = None,
     ) -> None:
         if endpoint != REVIEWED_ENDPOINT:
             raise ValueError("Jin10 endpoint must use the reviewed HTTPS origin")
@@ -158,6 +159,7 @@ class Jin10McpClient:
         self.token_environment_variable = token_environment_variable
         self.timeout_seconds = timeout_seconds
         self.session = session or requests.Session()
+        self._token = token
         self._request_id = 0
         self._session_id: str | None = None
 
@@ -166,7 +168,7 @@ class Jin10McpClient:
         return self._request_id
 
     def _headers(self) -> dict[str, str]:
-        token = os.environ.get(self.token_environment_variable)
+        token = self._token or os.environ.get(self.token_environment_variable)
         if not token:
             raise ValueError(
                 "Required credential environment variable is missing: "
