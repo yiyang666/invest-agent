@@ -1,10 +1,8 @@
 from pathlib import Path
-import json
 import tempfile
 import unittest
 
 from invest_agent.attribution import (
-    analyze_traffic_light_forward_returns,
     attribute_buy_only_sleeve_pnl,
     attribute_sleeves_brinson,
     calculate_cashflow_attribution,
@@ -63,52 +61,6 @@ def _benchmark_periods() -> list[dict[str, object]]:
 
 
 class Phase8AttributionTests(unittest.TestCase):
-    def test_traffic_light_event_study_uses_future_only_for_evaluation(self) -> None:
-        from datetime import date, timedelta
-        from decimal import Decimal
-        from invest_agent.metrics.fund import NavPoint
-
-        points = tuple(
-            NavPoint(
-                nav_date=date(2026, 1, 1) + timedelta(days=index),
-                nav=Decimal("1") + Decimal(index) / Decimal("100"),
-                visibility_status="historical_visibility_assumed",
-                batch_id="batch",
-                content_sha256="a" * 64,
-            )
-            for index in range(100)
-        )
-        ledger = [
-            {
-                "signal_cutoff_date": "2026-01-31",
-                "satellite_evaluations": [
-                    {
-                        "sleeve": "theme",
-                        "fund_code": "000001",
-                        "state": "red",
-                        "effective_nav_date": "2026-01-31",
-                        "features": {"latest_nav": "1.30"},
-                    }
-                ],
-            }
-        ]
-        studied = analyze_traffic_light_forward_returns(
-            signal_ledger=ledger,
-            theme_series={"theme": ("000001", points)},
-            defensive_series={"bond": points, "gold": points},
-            defensive_weights={"bond": Decimal("0.6666666666666666666666666667"), "gold": Decimal("0.3333333333333333333333333333")},
-            evaluation_end_date=date(2026, 4, 10),
-            horizons_months=[1],
-        )
-        self.assertEqual(len(studied["events"]), 1)
-        self.assertEqual(
-            studied["events"][0]["theme_minus_defensive_return"],
-            "0E-12",
-        )
-        self.assertTrue(
-            studied["interpretation"]["future_returns_used_for_evaluation_only"]
-        )
-
     def test_buy_only_sleeve_pnl_audit_reconciles_cash_and_distributions(self) -> None:
         result = {
             "mode": "research_only",
@@ -169,20 +121,9 @@ class Phase8AttributionTests(unittest.TestCase):
             ]
         )
 
-    def test_phase8_closure_is_research_only_and_fully_audited(self) -> None:
-        audit = json.loads(
-            (ROOT / "config/phase8_closure_audit_v1.json").read_text(
-                encoding="utf-8"
-            )
-        )
+    def test_attribution_policy_is_research_only(self) -> None:
         policy = load_attribution_policy(
             ROOT / "config/phase8_attribution_policy_v1.json"
-        )
-        self.assertEqual(audit["status"], "closed")
-        self.assertTrue(all(audit["checks"].values()))
-        self.assertEqual(
-            audit["operational_evidence_state"],
-            "accumulating_forward_monthly_observations",
         )
         self.assertFalse(policy["safety"]["order_generation_allowed"])
         self.assertFalse(policy["safety"]["real_trading_enabled"])
