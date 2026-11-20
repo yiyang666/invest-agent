@@ -47,3 +47,14 @@ class CapturePortfolioSnapshotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CaptureDiagnosticTests(unittest.TestCase):
+    def test_diagnostics_never_copy_provider_response(self):
+        import subprocess
+        from scripts.capture_portfolio_snapshot import request_failure
+        for code, content, expected in [(5, 'ProxyError secret-account', 'proxy_connection'), (5, 'Operation not permitted token-secret', 'network_permission'), (3, 'sensitive auth body', 'authentication'), (5, 'server failure', 'network_or_service')]:
+            error = request_failure('holding_overview', subprocess.CompletedProcess([], code, content, ''))
+            self.assertEqual(error.category, expected)
+            self.assertEqual(error.stage, 'holding_overview')
+            self.assertNotIn(content, str(error))

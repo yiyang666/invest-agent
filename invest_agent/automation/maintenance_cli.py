@@ -83,9 +83,15 @@ def _run_job(
     results: list[dict[str, object]] = []
     if kind == "portfolio_snapshot":
         code, payload, _ = _run_json_command([sys.executable, "scripts/capture_portfolio_snapshot.py"], root)
-        # Maintenance logs contain only publication status, never account payloads.
+        # Maintenance logs contain only fixed diagnostic labels, never account payloads.
+        diagnostic = {}
+        if code != 0 and isinstance(payload, dict):
+            if payload.get('stage') in ('holding_overview', 'monthly_trades', 'capture_or_publish'):
+                diagnostic['stage'] = payload['stage']
+            if payload.get('category') in ('network_permission', 'proxy_connection', 'authentication', 'network_or_service', 'provider_or_response', 'timeout', 'validation_or_runtime'):
+                diagnostic['category'] = payload['category']
         results.append({"command": "portfolio_snapshot", "exit_code": code,
-                        "result": {"status": "published" if code == 0 else "failed"},
+                        "result": {"status": "published" if code == 0 else "failed", **diagnostic},
                         "stderr": "" if code == 0 else "Read-only portfolio capture failed"})
     elif kind == "fund_data_sync":
         argv = [
@@ -332,6 +338,8 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "run-job":
             command.add_argument("--job-id", required=True)
             command.add_argument("--output", type=Path)
+            command.add_argument("--preserve-schedule", action="store_true",
+                                 help="Run once without consuming the scheduled success period")
         if name == "run-bootstrap":
             command.add_argument("--output", type=Path)
     return parser
@@ -377,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
             for job in due:
                 result = _run_job(job, root=root, as_of=as_of)
                 job_results.append(result)
+                if getattr(args, "preserve_schedule", False):
+                    continue
                 job_state = {
                     "last_attempt_at": as_of.isoformat(),
                     "last_status": result["status"],
@@ -392,7 +402,8 @@ def main(argv: list[str] | None = None) -> int:
                             if key in prior:
                                 job_state[key] = prior[key]
                 state_jobs[str(job["job_id"])] = job_state
-            _write_private_json(state_path, state)
+            if not getattr(args, "preserve_schedule", False):
+                _write_private_json(state_path, state)
         failures = sum(result["status"] != "complete" for result in job_results)
         payload = {
             "schema_version": 1,
@@ -404,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
             "jobs": job_results,
             "trading_attempted": False,
             "strategy_inference_attempted": False,
+            "schedule_preserved": getattr(args, "preserve_schedule", False),
         }
         output = args.output
         if output is None:

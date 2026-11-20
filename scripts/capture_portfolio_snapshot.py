@@ -88,6 +88,30 @@ def holding_shares_and_status(
     return shares, PositionStatus.CONFIRMED
 
 
+class CaptureFailure(RuntimeError):
+    """Only fixed, non-sensitive diagnostic labels may cross the CLI boundary."""
+    def __init__(self, stage: str, category: str):
+        super().__init__('Read-only account capture failed')
+        self.stage = stage
+        self.category = category
+
+
+def request_failure(stage: str, result) -> CaptureFailure:
+    # Inspect only in memory. Never retain provider messages, stdout or stderr.
+    text = (result.stdout + result.stderr).lower()
+    if 'operation not permitted' in text:
+        category = 'network_permission'
+    elif 'proxyerror' in text:
+        category = 'proxy_connection'
+    elif result.returncode == 3:
+        category = 'authentication'
+    elif result.returncode == 5:
+        category = 'network_or_service'
+    else:
+        category = 'provider_or_response'
+    return CaptureFailure(stage, category)
+
+
 def fetch_overview() -> dict[str, object]:
     if version("aijijin-sdk") != "0.2.1":
         raise RuntimeError("Read-only portfolio capture requires reviewed aijijin-sdk 0.2.1")
@@ -102,7 +126,7 @@ def fetch_overview() -> dict[str, object]:
         timeout=120,
     )
     if result.returncode != 0:
-        raise RuntimeError("The read-only holding overview request failed")
+        raise request_failure("holding_overview", result)
     envelope = json.loads(result.stdout)
     if envelope.get("ok") is not True or not isinstance(envelope.get("data"), dict):
         raise RuntimeError("The read-only holding overview returned an invalid response")
@@ -152,7 +176,7 @@ def fetch_monthly_trades(now: datetime) -> list[dict[str, object]]:
             timeout=120,
         )
         if result.returncode != 0:
-            raise RuntimeError("The read-only trade list request failed")
+            raise request_failure("monthly_trades", result)
         envelope = json.loads(result.stdout)
         if envelope.get("ok") is not True or not isinstance(envelope.get("data"), dict):
             raise RuntimeError("The read-only trade list returned an invalid response")
@@ -488,7 +512,10 @@ def main() -> int:
             trade_records = None
         snapshot = build_snapshot(envelope, trade_records=trade_records, now=now)
         target = persist(snapshot, database=args.database)
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError):
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        stage = exc.stage if isinstance(exc, CaptureFailure) else 'capture_or_publish'
+        category = exc.category if isinstance(exc, CaptureFailure) else ('timeout' if isinstance(exc, subprocess.TimeoutExpired) else 'validation_or_runtime')
+        print(json.dumps({'status': 'failed', 'stage': stage, 'category': category}))
         print("Read-only portfolio capture failed; no raw response was saved.", file=sys.stderr)
         return 1
     print(target)

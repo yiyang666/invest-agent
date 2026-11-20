@@ -17,6 +17,28 @@ TZ = ZoneInfo("Asia/Shanghai")
 
 
 class DataMaintenanceScheduleTests(unittest.TestCase):
+    def test_morning_refresh_does_not_consume_nightly_portfolio_period(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / 'state.json'
+            state = {"schema_version": 1, "jobs": {
+                "portfolio_daily": {"last_success_period": "2026-10-30"}}}
+            state_path.write_text(json.dumps(state))
+            before = state_path.read_bytes()
+            for status in ('complete', 'failed'):
+                with self.subTest(status=status), patch(
+                    'invest_agent.automation.maintenance_cli._run_job',
+                    return_value={"job_id": "portfolio_daily", "status": status, "results": []},
+                ), redirect_stdout(StringIO()):
+                    code = main(['run-job', '--workspace-root', str(ROOT), '--job-id', 'portfolio_daily',
+                                 '--preserve-schedule', '--state', str(state_path),
+                                 '--as-of', '2026-11-02T08:30:00+08:00',
+                                 '--output', str(Path(tmp) / 'report.json')])
+                self.assertEqual(code, 0 if status == 'complete' else 2)
+                self.assertEqual(state_path.read_bytes(), before)
+                evening = due_jobs(self._jobs(), json.loads(state_path.read_text()),
+                                   datetime(2026, 11, 2, 23, 0, tzinfo=TZ))
+                self.assertIn('portfolio_daily', {j['job_id'] for j in evening})
+
     def _jobs(self):
         return load_schedule_jobs(
             fund_config_path=ROOT / "config/fund_data_sync_v1.json",
