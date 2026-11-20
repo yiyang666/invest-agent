@@ -207,8 +207,20 @@ Codex自身提供的浏览器、网页、文档等通用工具属于运行环境
 
 “策略回测”提供搜索基金、月供与权重配置、新增资金补低配/固定比例分配、离线执行、保存加载实验与最多六组净值叠加。直接复用既有事件回测引擎和净值质量门禁，所有实验保持 `research_only`；实验独立保存到私有 SQLite，不改变真实持仓或登记策略。规则与限制见 [使用说明](local-web.md#策略回测-v10) 和 [ADR-0039](decisions/ADR-0039-web-backtest-experiments.md)。
 
-“6211 试运行”提供核心定投计划的本机人工登记、已归档当月渠道交易汇总核对、最新已确认持仓比例、卫星候选基金本地研究评分与行业背景。登记追加修订保存在私有 SQLite；只读交易事实由持仓快照携带，缺当月归档时页面不填造数据。当前激活版本由 `config/6211_runtime_policy_v1.json` 指定，为 `cashflow_6211@2.3.3`，规格和回测独立绑定；旧版本保留历史记录。工作日08:30早盘任务运行 `scripts/run_6211_daily_kernel.py --json`，自动归档并同步Web清单，随后核验同步结果；不自动交易、不发飞书消息。工作日23:00总控独立负责数据维护和飞书持仓日报。页面不能读取爱基金完整定投计划设置、修改同花顺计划或提交交易。详见 [使用说明](local-web.md#6211-试运行核心定投登记)、[ADR-0041](decisions/ADR-0041-manual-core-dca-web-registry.md)、[ADR-0047](decisions/ADR-0047-single-nightly-data-controller.md) 与 [ADR-0048](decisions/ADR-0048-kernel-6211-human-feedback-journal.md)。
+“6211 试运行”提供核心定投计划的本机人工登记、已归档当月渠道交易汇总核对、最新已确认持仓比例、卫星候选基金本地研究评分与行业背景。登记追加修订保存在私有 SQLite；只读交易事实由持仓快照携带，缺当月归档时页面不填造数据。当前激活版本由 `config/6211_runtime_policy_v1.json` 指定，为 `cashflow_6211@2.3.3`，规格和回测独立绑定；旧版本保留历史记录。工作日08:30早盘任务运行 `scripts/run_6211_daily_kernel.py --json`，自动归档并同步Web清单，随后核验同步结果；不自动交易、不发飞书消息。工作日23:00总控独立负责数据维护、不发飞书；08:40推送市场回顾、基金及系统运行、系统建议（不再推送持仓/收益表）。页面不能读取爱基金完整定投计划设置、修改同花顺计划或提交交易。详见 [使用说明](local-web.md#6211-试运行核心定投登记)、[ADR-0041](decisions/ADR-0041-manual-core-dca-web-registry.md)、[ADR-0047](decisions/ADR-0047-single-nightly-data-controller.md) 与 [ADR-0048](decisions/ADR-0048-kernel-6211-human-feedback-journal.md)。
 
 `scripts/run_local_web.sh` 启动仅监听 `127.0.0.1:8765` 的本机看板：监控基金、分类、带区间收益率的业绩走势、基于本地已发布净值确定性计算并与同花顺多基金样本核对的13期简单RSI、每日持仓快照、策略库、宏观市场、更新状态与接口配置。数据视图只读本地仓；“接口配置”只允许将股叉叉和金十市场令牌写入权限受限的 `data/private/market_credentials.sqlite3`，状态接口只返回存在与否。维护和金十刷新脚本直接从该库取得令牌，仍只运行受审查采集链。网页没有交易、账户写入或模型接口。RSI与跟踪指数PE TTM五年估值分位是两类指标；当前网页只提供前者。持仓由统一维护的 `portfolio_daily` 作业调用已审查只读 CLI，脱敏后写入 SQLite。详见 [使用说明](local-web.md)、[ADR-0034](decisions/ADR-0034-local-readonly-investment-web.md)、[ADR-0036](decisions/ADR-0036-manual-market-quote-refresh.md) 与 [ADR-0045](decisions/ADR-0045-project-local-market-credentials.md)。
 
 `invest_agent.market_credentials` 是项目私有市场令牌的固定采集入口。它只为统一维护 CLI 和金十精选报价采集提供环境变量；不接受网页传来的命令、基金代码或账户操作。爱基金凭证不由此模块读取。
+
+
+2026-11-11通知修订：工作日23:00只运行数据维护、不再推送；08:40自2026-11-17改为市场回顾、基金及系统运行、系统建议，不再发送持仓/收益表。准备入口为 `scripts/morning_brief_context.py`，发送为 `scripts/send_morning_brief.py`，均不重算核心或修改策略。晚间旧发送入口仅支持dry-run。见[ADR-0053](decisions/ADR-0053-unified-morning-portfolio-brief.md)。
+
+
+## 2026-11-16：早报新闻与官方发布监听
+
+- `python -m invest_agent.market_events morning`：早报固定取材入口，金十A股收评、美股收盘及全球财经早餐三路定向检索，生成D.news.json。只保存选中收盘快讯及早餐市场片段，失败明确降级，不抓全量流。新闻候选经Agent独立核查和原有events门禁后才能进入早报；证据哈希绑定准备/发送检查。
+- 美联储RSS监听是Mac mini上独立的OpenClaw任务，代码/测试/状态位于 `~/.openclaw/workspace/scripts/fed-watch/`，以系统Python运行；不属于本项目能力或维护总控，不依赖投资数据库、项目包或Conda。此处仅记录外部任务位置，维护见其README及[ADR-0056](decisions/ADR-0056-external-fed-watch-ownership.md)。
+- 原项目Skill中“金十新闻仅即时研究”的旧限定在本次用户授权范围内扩展为最多三路固定早报检索；禁止工具与数值发布边界保持有效。Trading Economics经调研有授权费用，用户决定不接入。详见[ADR-0055](decisions/ADR-0055-bounded-news-and-fed-watch.md)。
+
+2026-11-17需求以[ADR-0057](decisions/ADR-0057-three-part-morning-brief.md)及[市场回顾能力审查](integrations/morning-market-recap-review.md)为准：市场缺口允许Agent少量公开联网补充并归档，但不修改内核数据刷新或量化规则。

@@ -86,7 +86,7 @@ QDII当前路由事实位于 `config/qdii_purchase_route_pool_v1.json`。同一�
 
 ## 可观察的日/周/月/季统一数据维护
 
-系统不为四种频率创建四个会话。`Invest Agent 数据更新总控`的本机配置在工作日23:00触发一次；只读持仓、基金净值及日/周/月/季市场作业统一在22:55到期，通过`run_data_maintenance_cli.sh`依次运行`plan`和`run-due`。维护完成后，`scripts/send_data_maintenance_digest.py --report <本次报告路径>`生成一条合并的飞书数据维护与持仓日报。确定性代码根据本地状态判断应运行哪些作业。23:00时尚未发布的净值如实标记为陈旧或待更新，当晚不安排第二次补采；需要更完整的当晚净值时应手工检查而非静默宣称已更新。
+系统不为四种频率创建四个会话。`Invest Agent 数据更新总控`的本机配置在工作日23:00触发一次；只读持仓、基金净值及日/周/月/季市场作业统一在22:55到期，通过`run_data_maintenance_cli.sh`依次运行`plan`和`run-due`。维护完成后仅在任务会话汇报，不推送飞书；08:40早报仅推送市场回顾、基金及系统运行与建议，不再发送持仓/收益表。确定性代码根据本地状态判断应运行哪些作业。23:00时尚未发布的净值如实标记为陈旧或待更新，当晚不安排第二次补采；需要更完整的当晚净值时应手工检查而非静默宣称已更新。
 
 - 工作日：基金净值、股叉叉全A股聚合宽度、国债收益率、外汇、两融、金十精选跨资产报价和本周财经日历；
 - 每周：数据目录、指数估值、前瞻PE和行业拥挤度；
@@ -216,3 +216,19 @@ tail -n 50 data/private/automation/data-maintenance.stderr.log
 ```
 
 输入字段和解释边界见`docs/attribution.md`。`waterfall`的阶段顺序必须在运行前冻结并绑定证据SHA-256；资产池或长期权重变化使用`total_policy_outcome`，不能标成`signal_effect`。`lifecycle`只返回继续观察、阻断、修订或人工评审状态，不自动晋级、退役或生成订单。
+
+
+### 2026-11-11 通知调整
+
+23:00总控只维护和归档，不再发飞书持仓日报；本文更早的晚间推送说明由本段取代。08:30照常刷新账户并计算，08:40自2026-11-17改为市场回顾、基金及系统运行、系统建议三段卡片，不再发送持仓/收益表。持仓及数值由程序生成，事件只作来源可追溯的解释，不改变策略。流程见[早报配置](../config/morning_brief_workflow.md)和[ADR-0053](decisions/ADR-0053-unified-morning-portfolio-brief.md)。
+
+
+## 2026-11-16：早报取材与外部独立任务
+
+08:40仍由原Codex任务 `automation-2` 触发，工作日时间、目标会话不变。它首先运行 `python -m invest_agent.market_events morning` 并读D.news.json，从金十A股收评、美股收盘、全球财经早餐选必要市场片段，记录取材状态，再挑0—3份出处；无变化短报，不重复解释七轴与程序附表。今日已发送早报未覆盖或重发。Trading Economics由用户取消接入。
+
+美联储官方RSS监听**不属于本项目运行时**。脚本、卡片、测试和运行状态已迁至 Mac mini 的 `~/.openclaw/workspace/scripts/fed-watch/`；完整维护说明见该目录的README.md。独立OpenClaw任务“美联储官方发布”（`4cb91018-46c9-426b-87e0-ea5b1ce8b1e3`）使用 `/usr/bin/python3`，上海时间每小时07、37分检查，只有新文章才调用Agnes并推送。它不导入invest_agent，不读投资数据库，不依赖本项目Conda。保留原去重状态及发送台账，迁移不补发。
+
+本项目保留早报取材与迁移审计说明；旧Fed材料在原私有市场事件库中仅为历史审计记录，不是独立任务的数据源。不要在本项目重新建立Fed脚本、定时器或测试。详见[ADR-0056](decisions/ADR-0056-external-fed-watch-ownership.md)。
+
+2026-11-17新版发送器移除持仓卡片/收益表，三段emoji标题之间使用原生灰色hr；08:30最新持仓刷新保持。采集需联网权限，error_code区分本机权限、网络、认证、上游与schema；受限环境网络权限错误退出77，不误报无新闻。不重发今天旧卡片。参见ADR-0057及config/morning_brief_workflow.md。

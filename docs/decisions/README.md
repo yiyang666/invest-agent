@@ -62,3 +62,11 @@
 | [ADR-0049](ADR-0049-fund-identity-quarantine.md) | 有效 | 基金身份冲突隔离；旧清单和受影响回测失效，保留反馈与原始证据 |
 | [ADR-0050](ADR-0050-grouped-satellite-observation-pool.md) | 有效 | 卫星池9大类14方向17只基金；同基金单份额，医药医疗合并大类，渠道资格当日有效 |
 | [ADR-0051](ADR-0051-6211-frozen-pool-research.md) | 研究有效 | 6211新19条C类池独立冻结回测，分离信号/定价/确认/到账，旧证据隔离不变 |
+
+- [ADR-0053：08:40合并持仓日报、系统信号与事件解释](ADR-0053-unified-morning-portfolio-brief.md)
+
+- [ADR-0054：本机与Tailnet统一访问，收敛五个Web工作区](ADR-0054-private-web-access-and-workspaces.md)
+
+- [ADR-0055：有限早报新闻与独立美联储发布监听](ADR-0055-bounded-news-and-fed-watch.md)
+- [ADR-0056：美联储监听归属OpenClaw独立工作区](ADR-0056-external-fed-watch-ownership.md)
+- [ADR-0057：三段早盘必读，取消飞书持仓日报](ADR-0057-three-part-morning-brief.md)
