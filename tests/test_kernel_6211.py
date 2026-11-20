@@ -217,13 +217,28 @@ class Kernel6211Tests(unittest.TestCase):
         tracked = {item["fund_code"]: item for item in summary["held_satellite_tracking"]}
         self.assertIn("020893", tracked)
         # 020893 is an A-share held position not in the 19 C-share candidate pool;
-        # it must be evaluated using 020893's own NAV series (RSI ~54.8, runup ~17.2%), not 50.0 / 0.0 defaults.
-        self.assertNotEqual(tracked["020893"]["rsi_13"], 50.0)
-        self.assertGreater(tracked["020893"]["runup_60d_pct"], 10.0)
+        # it must be evaluated using 020893's own NAV series, not 50.0 / 0.0 defaults.
+        # Compare against an independent evaluation of the same local series instead of
+        # hard-coding market levels, so the test does not drift with daily NAV updates.
+        from unittest.mock import patch
+        from invest_agent.strategies.cashflow_6211 import evaluate_satellite_fund_signal
+        from invest_agent.web.read_model import Dashboard
+        today = date.fromisoformat(summary["date"])
+        own_points = [p for p in Dashboard(root).series("020893")
+                      if str(p.get("nav_date") or "") <= today.isoformat()]
+        self.assertGreaterEqual(len(own_points), 60)
+        expected = evaluate_satellite_fund_signal(
+            own_points, fund_code="020893", erp_pct=summary.get("erp_pct"),
+            is_defensive=False, allow_bootstrap_anti_zombie=True, minimum_observations=60,
+        )
+        self.assertEqual(expected.get("status"), "ready")
+        self.assertIsNotNone(tracked["020893"]["rsi_13"])
+        self.assertIsNotNone(tracked["020893"]["runup_60d_pct"])
+        self.assertAlmostEqual(tracked["020893"]["rsi_13"], round(float(expected["rsi_13"]), 2), places=1)
+        self.assertAlmostEqual(tracked["020893"]["runup_60d_pct"],
+                               round(float(expected["rebound_from_trough_pct"]), 2), places=1)
 
         # If a held satellite has missing/insufficient NAV history, kernel must emit a warning and not fake defaults.
-        from unittest.mock import patch
-        from invest_agent.web.read_model import Dashboard
         orig_series = Dashboard.series
 
         def completeness_series(self_dash, code):
