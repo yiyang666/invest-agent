@@ -316,12 +316,12 @@ def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) 
         for order in tr.get("recent_orders", []):
             if order.get("fund_code") == fund_code and order.get("trade_type") in {"buy", "aip"}:
                 status = str(order.get("status") or "").lower()
-                if status in {"revoked", "canceled", "cancelled", "failed", "rejected", "已撤单", "失败"}:
+                if status not in {"confirmed", "确认成功"}:
                     continue
-                c_str = str(order.get("confirm_date") or order.get("accept_date") or "")[:10]
+                c_str = str(order.get("confirm_date") or "")[:10]
                 try:
                     c_dt = date.fromisoformat(c_str)
-                    if latest_buy_confirm is None or c_dt > latest_buy_confirm:
+                    if c_dt <= today and (latest_buy_confirm is None or c_dt > latest_buy_confirm):
                         latest_buy_confirm = c_dt
                 except ValueError:
                     pass
@@ -621,7 +621,7 @@ def evaluate_daily_kernel_6211(
     today = now.date()
     dashboard = Dashboard(root)
     runtime_policy = dashboard.json("config/6211_runtime_policy_v1.json", {})
-    active_version = str(runtime_policy.get("strategy_version") or "2.3.3")
+    active_version = str(runtime_policy.get("strategy_version") or "2.3.4")
     is_v233 = active_version not in {"2.3.0", "2.3.1", "2.3.2"}
     max_concurrent_sat_positions = int(runtime_policy.get("max_concurrent_satellite_positions", 3))
     theme_map = dict(SAT_THEME_MAP)
@@ -786,7 +786,7 @@ def evaluate_daily_kernel_6211(
             ),
         })
 
-    remaining_discretionary_cash = discretionary_wallet
+    remaining_discretionary_cash = excess_above_buffer
     remaining_sat_room = float(v23_regime["sat_remaining_room_cny"])
     remaining_bond_redeemable = float(v23_regime["redeemable_bond_above_floor_cny"])
 
@@ -831,6 +831,10 @@ def evaluate_daily_kernel_6211(
         route = route_by_code.get(code, {})
         fee_rule = fee_by_code.get(code) or route.get("fee_rule")
         lot_info = _estimate_position_lot_metrics(code, pos, portfolios, fee_rule, today)
+        if code in pending_buy_sat_codes:
+            # A combined market value cannot establish fees or returns for confirmed shares.
+            lot_info["redemption_fee_rate"] = None
+            lot_info["net_gain_pct"] = None
         hold_days = lot_info["holding_days"]
         has_harvested = bool(harvested_map.get(code, False))
 
@@ -935,10 +939,15 @@ def evaluate_daily_kernel_6211(
                 "code": "held_satellite_cost_evidence_missing",
                 "message": f"真实持仓卫星 {code}（{pos.get('fund_name') or code}）达到反弹与RSI门槛，但缺失建仓成本或净收益证据，已阻断止盈建议，请人工复核账面收益。",
             })
-        if life["should_redeem"]:
+        if life["should_redeem"] and code in pending_buy_sat_codes:
+            warnings.append({
+                "code": "held_satellite_pending_buy_exit_review",
+                "message": f"{code} 已触发退出规则；存在待确认申购，请核对已确认份额及费用后人工复核。",
+            })
+        elif life["should_redeem"]:
             frac = float(life["recommended_redeem_fraction"])
             redeem_cny = round(val * frac, 2)
-            gain_label = f"，净浮盈 +{lot_info['net_gain_pct']:.1f}%" if lot_info['net_gain_pct'] is not None else ""
+            gain_label = f"，净浮动收益 {lot_info['net_gain_pct']:+.1f}%" if lot_info['net_gain_pct'] is not None else ""
             fee_label = f"，赎回费率 {lot_info['redemption_fee_rate']*100:.2f}%" if lot_info['redemption_fee_rate'] is not None else ""
             instructions.append({
                 "rule_id": f"rule2_satellite_{life['action']}",
@@ -1010,7 +1019,28 @@ def evaluate_daily_kernel_6211(
             eliminated_candidates.append({"fund_code": code, "fund_name": route["fund_name"], "score": score, "filter_reason": f"已达单只 {v23_regime['sat_single_cap_pct']}% 上限 (¥{single_sat_cap_cny:.0f})"})
             continue
 
-        ch_max = (route.get("channel_verification") or {}).get("maximum_single_purchase_cny") or route.get("minimum_daily_capacity_cny") or 100000.0
+        channel = route.get("channel_verification") or {}
+        try:
+            channel_limits = [
+                float(value)
+                for value in (
+                    channel.get("maximum_single_purchase_cny"),
+                    channel.get("observed_remaining_daily_capacity_cny") if channel.get("current") else None,
+                )
+                if value is not None and value != ""
+            ]
+            if channel_limits:
+                ch_max = min(channel_limits) if all(math.isfinite(value) for value in channel_limits) else 0.0
+            else:
+                ch_max = float(route.get("minimum_daily_capacity_cny") or 0)
+        except (TypeError, ValueError):
+            ch_max = 0.0
+        if not math.isfinite(ch_max) or ch_max <= 0:
+            eliminated_candidates.append({
+                "fund_code": code, "fund_name": route["fund_name"], "score": score,
+                "filter_reason": "当日渠道可用额度不足或未核验",
+            })
+            continue
         raw_candidates.append({
             "fund_code": code,
             "fund_name": route["fund_name"],
@@ -1147,11 +1177,7 @@ def evaluate_daily_kernel_6211(
                     "recommended_amount_cny": buy_cny,
                     "single_cap_7_5_pct_cny": single_sat_cap_cny,
                     "funding_source": f"活期宝机动池 ¥{buy_cny:.2f}",
-                    "buffer_hold_alternative": (
-                        f"若本月优先死守 ¥1,200 资金垫底线不动（当前超垫净结余 ¥{excess_above_buffer:.2f}，短债 ¥{bond_val:.2f}），可暂缓至下月发薪充值后执行。"
-                        if excess_above_buffer < 100.0 and bond_free_cny < 100.0
-                        else "资金充裕，可直接执行。"
-                    ),
+                    "buffer_hold_alternative": "已预留核心定投和资金垫。",
                     "reason": (
                         f"通过 v2.3 右侧趋势保护、防僵尸门禁与同赛道去重（狙击分 {cand['score']} 分，60日回撤 {cand['dd_60d_pct']}%，"
                         f"谷底RSI {cand['min_rsi_60d']}，右侧反弹 +{cand['rebound_pct']}%，200日波动 {cand['vol_200d_pct']}%）。"
@@ -1280,7 +1306,7 @@ def evaluate_daily_kernel_6211(
                         "reason": f"黄金占比 {sleeves['gold']['weight_pct']}% > 9% 且 RSI13={g_rsi:.1f} >= 75 极度过热。",
                     })
             else:
-                curr_excess_above_buffer = round(max(0.0, remaining_discretionary_cash - wallet_buffer_target), 2)
+                curr_excess_above_buffer = remaining_discretionary_cash
                 if gold_gap_cny >= 100.0 and curr_excess_above_buffer >= 200.0:
                     g_buy = round(min(curr_excess_above_buffer * 0.60, gold_gap_cny, 1200.0, remaining_discretionary_cash), 2)
                     if g_buy >= 100.0:
@@ -1296,7 +1322,7 @@ def evaluate_daily_kernel_6211(
                         })
                         remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - g_buy), 2)
         if not sweep_status["bond_swept"]:
-            after_gold_excess = round(max(0.0, remaining_discretionary_cash - wallet_buffer_target), 2)
+            after_gold_excess = remaining_discretionary_cash
             rem_for_bond = round(min(max(0.0, after_gold_excess - extra_sweep_ammo_cny), bond_gap_cny, remaining_discretionary_cash), 2)
             if rem_for_bond >= 100.0:
                 instructions.append({
@@ -1312,20 +1338,6 @@ def evaluate_daily_kernel_6211(
                     ),
                 })
                 remaining_discretionary_cash = round(max(0.0, remaining_discretionary_cash - rem_for_bond), 2)
-
-    # Cash & limit conservation gate: verify no overspend of wallet cash, no intrusion on core DCA reserve,
-    # and all single fund / channel caps are strictly respected.
-    total_buy_cny = round(sum(i["recommended_amount_cny"] for i in instructions if i.get("action") == "buy"), 2)
-    if total_buy_cny > discretionary_wallet + 0.01:
-        raise AssertionError(
-            f"资金守恒校验失败：当日申购建议总额 ¥{total_buy_cny:.2f} 超出可用活期宝机动池 ¥{discretionary_wallet:.2f}"
-        )
-    # An existing funding shortfall is reported above, not a calculation failure.
-    # Any positive buy must still leave the full core reserve untouched.
-    if total_buy_cny > 0 and (effective_wallet_cash - total_buy_cny) < (reserved_for_core - 0.01):
-        raise AssertionError(
-            f"定投预留保护失败：当日申购扣减后活期宝 ¥{effective_wallet_cash - total_buy_cny:.2f} 低于定投预留 ¥{reserved_for_core:.2f}"
-        )
 
     # Top-5 overall sniper leaderboard for visibility
     all_ranked_routes = sorted(
@@ -1350,8 +1362,6 @@ def evaluate_daily_kernel_6211(
     if trade_evidence_error:
         instructions.clear()
         selected_satellites.clear()
-        total_buy_cny = 0.0
-        remaining_discretionary_cash = discretionary_wallet
         warnings.append({"code": "trade_evidence_unavailable", "message": trade_evidence_error + "；今日暂停自动生成申赎清单，请人工核对。"})
 
     trade_advice_allowed = bool(runtime_policy.get("satellite_trade_advice_allowed", False))
@@ -1372,7 +1382,24 @@ def evaluate_daily_kernel_6211(
         else:
             warnings.append({"code": "fund_identity_blocked", "message": f"{instruction['fund_code']}：{identity['reason']}；本项建议已阻断。"})
     instructions = checked_instructions
-    active_version = str(runtime_policy.get("strategy_version") or "2.3.3")
+    surviving_satellite_buys = {
+        i["fund_code"] for i in instructions if i["rule_id"] == "rule3_satellite_stage2_entry"
+    }
+    selected_satellites = [c for c in selected_satellites if c["fund_code"] in surviving_satellite_buys]
+    # Recompute the ledger from the final advice after all gates have run.
+    total_buy_cny = round(sum(i["recommended_amount_cny"] for i in instructions if i.get("action") == "buy"), 2)
+    if total_buy_cny > excess_above_buffer + 0.01:
+        raise AssertionError(
+            f"资金守恒校验失败：当日申购建议总额 ¥{total_buy_cny:.2f} 超出资金垫外可用现金 ¥{excess_above_buffer:.2f}"
+        )
+    # An existing funding shortfall is reported above, not a calculation failure.
+    # Any positive buy must still leave the full core reserve untouched.
+    if total_buy_cny > 0 and (effective_wallet_cash - total_buy_cny) < (reserved_for_core - 0.01):
+        raise AssertionError(
+            f"定投预留保护失败：当日申购扣减后活期宝 ¥{effective_wallet_cash - total_buy_cny:.2f} 低于定投预留 ¥{reserved_for_core:.2f}"
+        )
+
+    remaining_discretionary_cash = round(max(0.0, discretionary_wallet - total_buy_cny), 2)
     summary = {
         "satellite_scoring": {"enabled": sat_data.get("research_scoring_enabled", False),
             "revision": sat_data.get("scoring_revision"),

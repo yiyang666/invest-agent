@@ -4,6 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from invest_agent.decision.kernel_6211 import (
+    _estimate_holding_days,
     _estimate_matured_bond_cny,
     _month_end_sweep_status,
     _satellite_purchase_evidence,
@@ -27,9 +28,25 @@ class Kernel6211Tests(unittest.TestCase):
                                'odds_score': order.get(code, 0), 'anti_zombie_pass': True,
                                'above_ma20': True}
             route['advisory_signal_allowed'] = True
-            route['channel_verification'] = {'maximum_single_purchase_cny': 10000}
-        for cash, refresh_error in ((0, None), (1000, None), (1000, 'fixture refresh failed')):
-            with self.subTest(cash=cash, refresh_error=refresh_error):
+            route['channel_verification'] = {
+                'maximum_single_purchase_cny': 10000,
+                'observed_remaining_daily_capacity_cny': 250,
+                'current': True,
+            }
+        cases = [
+            (0, None, False), (912.42, None, False), (1412.32, None, False),
+            (2200, None, False), (2200, 'fixture refresh failed', False), (2200, None, True),
+        ]
+        for cash, refresh_error, block_final in cases:
+            with self.subTest(cash=cash, refresh_error=refresh_error, block_final=block_final):
+                identity_calls = {}
+
+                def check_identity(code, name):
+                    identity_calls[code] = identity_calls.get(code, 0) + 1
+                    if block_final and code == '022184' and identity_calls[code] > 1:
+                        return {'status': 'blocked', 'reason': 'fixture final gate'}
+                    return {'status': 'verified'}
+
                 snapshot = {'as_of': '2026-11-02T08:29:00+08:00', 'quality_status': 'pass',
                     'cash': str(cash), 'total_fund_value': '9000',
                     'positions': [{'fund_code': c, 'market_value': str(v)}
@@ -41,7 +58,7 @@ class Kernel6211Tests(unittest.TestCase):
                     patch.object(Dashboard, 'satellite_industries', return_value=deepcopy(satellite_data)),
                     patch.object(CoreDcaService, 'current', return_value={'plans': [], 'locked': True}),
                     patch('invest_agent.decision.kernel_6211.FundIdentityRegistry.check',
-                          return_value={'status': 'verified'}),
+                          side_effect=check_identity),
                 ):
                     summary = evaluate_daily_kernel_6211(root, persist=False,
                         now=datetime(2026, 11, 2, 8, 30, tzinfo=ZoneInfo('Asia/Shanghai')),
@@ -51,14 +68,31 @@ class Kernel6211Tests(unittest.TestCase):
                 self.assertEqual(state['active_sat_positions_count'], 2)
                 self.assertEqual(state['active_sat_codes'], ['016665', '020893'])
                 reasons = [r['filter_reason'] for r in summary['stage2_eliminated_candidates']]
-                if cash == 0 or refresh_error:
+                if block_final:
+                    self.assertEqual(summary['instructions'], [])
+                    self.assertEqual(state['proposed_new_sat_codes'], [])
+                    self.assertEqual(summary['account']['total_recommended_buys_cny'], 0)
+                    self.assertEqual(summary['account']['post_trade_wallet_cash_cny'], cash)
+                elif cash <= 1200 or refresh_error:
                     self.assertEqual(summary['stage2_selected_candidates'], [])
                     self.assertEqual(state['proposed_new_sat_codes'], [])
                     self.assertFalse(any('并发上限' in reason for reason in reasons))
                     self.assertFalse(any(i['action'] == 'buy' for i in summary['instructions']))
                 else:
                     self.assertEqual(state['proposed_new_sat_codes'], ['022184'])
+                    self.assertEqual(summary['account']['total_recommended_buys_cny'],
+                                     min(250, round(cash - 1200, 2)))
                     self.assertTrue(any('今日已有资金支持的拟新增 1 只' in reason for reason in reasons))
+
+    def test_pending_buy_does_not_restart_holding_days(self):
+        snapshots = [
+            {"as_of": "2026-12-08", "trade_reconciliation": {"recent_orders": [{
+                "fund_code": "020893", "trade_type": "buy", "status": "pending_confirmation",
+                "accept_date": "2026-12-07", "confirm_date": "2026-12-08",
+            }]}},
+            {"as_of": "2026-10-23", "positions": [{"fund_code": "020893", "market_value": 500}]},
+        ]
+        self.assertEqual(_estimate_holding_days("020893", snapshots, date(2026, 12, 8)), 46)
 
     def test_pending_buy_in_full_monthly_aggregate_uses_a_slot(self):
         tr = {"status": "connected", "month": "2026-10", "source": "thsfund_trade_list_read_only",
@@ -79,7 +113,7 @@ class Kernel6211Tests(unittest.TestCase):
     def test_kernel_evaluates_real_workspace_and_deduplicates_themes(self):
         root = Path(__file__).resolve().parents[1]
         summary = evaluate_daily_kernel_6211(root, persist=False)
-        self.assertEqual(summary["kernel_version"], "cashflow_6211@2.3.3")
+        self.assertEqual(summary["kernel_version"], "cashflow_6211@2.3.4")
         self.assertIn("account", summary)
         self.assertIn("dca_schedule", summary)
         self.assertIn("sleeves", summary)
@@ -314,10 +348,11 @@ class Kernel6211Tests(unittest.TestCase):
         buy_insts = [i for i in summary["instructions"] if i["action"] == "buy"]
         total_buy = round(sum(i["recommended_amount_cny"] for i in buy_insts), 2)
         self.assertLessEqual(total_buy, 3000.0)
-        # Satellite takes 2800, leaving only 200 (< 1200 wallet buffer), so month-end gold buy must be 0
+        # Satellite takes only the cash above the buffer, leaving no budget for gold.
         self.assertEqual(len(buy_insts), 1)
         self.assertEqual(buy_insts[0]["fund_code"], "007818")
-        self.assertEqual(buy_insts[0]["recommended_amount_cny"], 2800.0)
+        self.assertEqual(buy_insts[0]["recommended_amount_cny"], 1800.0)
+        self.assertEqual(summary["account"]["remaining_discretionary_cash_cny"], 1200.0)
 
     def test_issue3_pending_confirmation_buy_occupies_concurrent_slot_and_theme(self):
         from unittest.mock import patch

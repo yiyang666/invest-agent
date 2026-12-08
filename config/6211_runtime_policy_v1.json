@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "policy_id": "6211_runtime_2026_10_25_v2_3_3_focused_satellite_closed_loop",
-  "strategy_version": "2.3.3",
+  "policy_id": "6211_runtime_2026_12_08_v2_3_4_satellite_advice_guards",
+  "strategy_version": "2.3.4",
   "wallet_buffer_target_cny": 1200,
   "core_ac_shared_cap": false,
   "satellite_pool_path": "config/satellite_observation_pool_v2.json",
@@ -19,5 +19,5 @@
   "v2_3_2_scheme3_solid_gold_and_closed_loop_safeguards": true,
   "v2_3_3_focused_satellite_cap3_and_twin_dedup": true,
   "automatic_trading_allowed": false,
-  "basis": "用户确认冻结并激活 6211 v2.3.3（方案A最多同时持有3只活跃卫星硬上限与4对相关度>0.92孪生组跨持仓正交去重 + 方案B聚焦三档分笔1500/2000/2800与2800预装弹药上限 + 继承v2.3.2方案3黄金7.5%固态中枢与非核心闭环防倒腾门禁），保持advisory_only人工确认执行。"
+  "basis": "6211 v2.3.4 继承 v2.3.3 策略信号，修复卫星持有期与待确认退出提示、资金垫保护、渠道额度及建议过滤后的现金汇总，保持 advisory_only。"
 }
