@@ -9,7 +9,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from scripts.morning_brief_context import prepare, read_context, read_events, system_text
-from scripts.send_morning_brief import build_message, WORKBENCH
+from scripts.send_morning_brief import build_message, render_message, WORKBENCH
 
 
 class MorningContextTests(unittest.TestCase):
@@ -83,11 +83,27 @@ class MorningContextTests(unittest.TestCase):
         self.assertNotIn('持有收益', rendered)
         self.assertNotIn('2000', rendered)
         self.assertNotIn('PRIVATE_', rendered)
-        self.assertIn('资金不足，未占用新增名额', rendered)
+        self.assertIn('有候选未通过买入条件', rendered)
         self.assertIn('当日内核、账户刷新与网页清单已通过一致性核验', rendered)
         headings = [b['columns'][0]['elements'][0]['content'] for b in card['body']['elements'] if b['tag'] == 'column_set']
         self.assertEqual(headings, ['**🌏 市场回顾**', '**🧩 基金与系统运行**', '**🧭 系统建议**'])
         self.assertEqual(sum(b['tag'] == 'hr' for b in card['body']['elements']), 2)
+
+    def test_card_excludes_private_values_embedded_in_kernel_text(self):
+        context = prepare(self.root, self.now)
+        context['summary'].update(
+            instructions=[{'action': 'redeem', 'fund_code': '000001', 'fund_name': '测试基金',
+                           'recommended_amount_cny': 547.94, 'reason': '净浮盈 +9.6%'}],
+            warnings=[{'code': 'wallet_below_dca_reserve', 'message': '活期宝可用余额 ¥371.32'},
+                      {'code': 'other', 'message': '逐只收益 ¥38.75'}],
+        )
+        card = render_message(self.body(), current=context, events=context['events'], day=self.day)
+        rendered = json.dumps(card, ensure_ascii=False)
+        for private_value in ('547.94', '净浮盈', '371.32', '38.75', '逐只收益'):
+            self.assertNotIn(private_value, rendered)
+        self.assertIn('000001 测试基金：拟赎回', rendered)
+        self.assertIn('定投资金预留不足', rendered)
+        self.assertIn('内核有其他提醒', rendered)
 
     def test_old_layout_or_missing_us_session_is_rejected(self):
         prepare(self.root, self.now)

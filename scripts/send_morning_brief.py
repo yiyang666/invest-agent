@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts.morning_brief_context import read_context, read_events, system_text, operations_text
+from scripts.morning_brief_context import read_context, read_events, operations_text
 DIRECTORY = ROOT / 'data/private/automation/morning-briefs'
 CHAT_ID = 'oc_e997b73af8a921f1a4a7f38986dcd745'
 WORKBENCH = 'http://100.125.188.43:8765/#core_dca'
@@ -42,6 +42,29 @@ def build_message(text: str, *, root: Path, now: datetime) -> dict:
     return render_message(text, current=current, events=events, day=day)
 
 
+def card_system_text(context: dict) -> str:
+    """Render only the decision fields approved for the notification group."""
+    if context['status'] != 'current':
+        return '**今日建议暂不可用，请到工作台查看核验状态。**'
+    summary = context['summary']
+    lines = ['**程序建议摘要**']
+    actions = summary.get('instructions') or []
+    for action in actions:
+        verb = {'buy': '拟申购', 'redeem': '拟赎回'}.get(action['action'], '请核对建议')
+        lines.append(f"- {action['fund_code']} {action['fund_name']}：{verb}。")
+    if not actions:
+        lines.append('**今日无主动申赎建议。渠道定投按既定计划运行。**')
+    if summary.get('stage2_eliminated_candidates'):
+        lines.append('有候选未通过买入条件，未占用新增持仓名额。')
+    warning_codes = {w.get('code') for w in summary.get('warnings') or []}
+    if 'wallet_below_dca_reserve' in warning_codes:
+        lines.append('⚠️ 定投资金预留不足。资金补足前暂停额外买入。')
+    if warning_codes - {'wallet_below_dca_reserve'}:
+        lines.append('⚠️ 内核有其他提醒，请到工作台复核。')
+    lines.append('建议金额及触发明细请在工作台查看。')
+    return '\n'.join(lines)
+
+
 def render_message(text: str, *, current: dict, events: dict, day: str) -> dict:
     """Pure renderer, also usable for previews without modifying sent artifacts."""
     sections = split_sections(text)
@@ -67,7 +90,7 @@ def render_message(text: str, *, current: dict, events: dict, day: str) -> dict:
             'body': {'direction': 'vertical', 'padding': '12px', 'vertical_spacing': '12px',
                      'elements': [block('🌏 市场回顾', market), {'tag': 'hr'},
                                   block('🧩 基金与系统运行', sections[1] + '\n\n' + operations_text(current)), {'tag': 'hr'},
-                                  block('🧭 系统建议', system_text(current) + '\n\n' + sections[2]),
+                                  block('🧭 系统建议', card_system_text(current) + '\n\n' + sections[2]),
                                   {'tag': 'markdown', 'text_size': 'notation',
                                    'content': '**🔗 来源与工作台**\n' + '\n'.join(event_lines)
                                        + '\n[查看投资工作台](' + WORKBENCH + ')（需连接Tailscale）'}]}}
