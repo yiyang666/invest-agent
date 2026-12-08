@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import json
 from pathlib import Path
 import subprocess
@@ -121,6 +121,84 @@ def normalize_redeem_preview(
         "estimated_bank_arrival": str(settlement.get("toBankTime", "")),
         "sensitive_account_data_persisted": False,
         "submission_performed": False,
+    }
+
+
+def estimate_redeem_fifo(
+    preview: Mapping[str, object],
+    *,
+    confirmed_available_units: Decimal,
+    target_units: Decimal,
+    minimum_holding_days: int,
+    maximum_lot_rate: Decimal | None = None,
+) -> dict[str, Decimal | None]:
+    """Price only the eligible FIFO prefix of independently verified available units.
+
+    Missing lot cost keeps net gain unknown. The quantity and fee can still
+    support an exit rule that does not depend on net gain.
+    """
+    def number(value: object) -> Decimal:
+        result = Decimal(str(value))
+        if not result.is_finite() or result < 0:
+            raise ValueError("invalid redemption evidence")
+        return result
+
+    nav = number(preview["nav"])
+    min_units = number(preview["minimum_redemption_units"])
+    min_remaining = number(preview["minimum_remaining_units"])
+    available = number(confirmed_available_units)
+    target = min(number(target_units), available).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    max_rate = number(maximum_lot_rate) if maximum_lot_rate is not None else None
+    lots = [
+        (
+            number(lot["holding_days"]),
+            number(lot["units"]),
+            number(lot["rate_fraction"]),
+            number(lot["unit_cost"]) if lot.get("unit_cost") is not None else None,
+        )
+        for lot in preview["holding_lots"]
+    ]
+    if nav <= 0 or sum(units for _, units, _, _ in lots) != available:
+        raise ValueError("redemption lots do not reconcile with available units")
+    if min_remaining and 0 < available - target < min_remaining:
+        target = max(Decimal(0), available - min_remaining).quantize(
+            Decimal("0.01"), rounding=ROUND_DOWN
+        )
+
+    ordered = sorted(lots, key=lambda lot: lot[0], reverse=True)
+    eligible = Decimal(0)
+    for days, units, rate, _ in ordered:
+        if not units:
+            continue
+        if days < minimum_holding_days or (max_rate is not None and rate > max_rate):
+            break
+        eligible += units
+    quantity = min(target, eligible).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    if min_remaining and 0 < available - quantity < min_remaining:
+        quantity = max(Decimal(0), available - min_remaining).quantize(
+            Decimal("0.01"), rounding=ROUND_DOWN
+        )
+    if quantity < min_units:
+        quantity = Decimal(0)
+
+    remaining, fee, cost = quantity, Decimal(0), Decimal(0)
+    cost_known = True
+    for _, units, rate, unit_cost in ordered:
+        used = min(remaining, units)
+        if used == 0:
+            continue
+        fee += used * nav * rate
+        if unit_cost is None:
+            cost_known = False
+        else:
+            cost += used * unit_cost
+        remaining -= used
+    gross = quantity * nav
+    return {
+        "units": quantity,
+        "gross_cny": gross.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+        "fee_cny": fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+        "net_gain_pct": (gross - fee - cost) / cost * 100 if cost_known and cost > 0 else None,
     }
 
 

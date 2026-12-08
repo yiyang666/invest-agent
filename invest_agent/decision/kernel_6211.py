@@ -12,6 +12,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 import json
 import math
 import os
@@ -26,6 +27,7 @@ from invest_agent.strategies.cashflow_6211 import (
     evaluate_v23_dynamic_non_core_regime,
     satellite_theme_group_v233,
 )
+from invest_agent.execution.aijijin import estimate_redeem_fifo
 from invest_agent.web.core_dca_service import CoreDcaService
 from invest_agent.web.read_model import Dashboard
 from invest_agent.data.identity import FundIdentityRegistry
@@ -275,105 +277,65 @@ def _remaining_month_schedule(today: date, plans: list[dict], today_orders: list
     }
 
 
-def _lookup_redemption_fee_rate(fee_rule: dict | None, holding_days: int) -> float | None:
-    """Resolve the exact redemption fee rate from product fee tiers for a given holding period."""
-    if not isinstance(fee_rule, dict):
-        return None
-    tiers = fee_rule.get("redemption_fee_tiers")
-    if isinstance(tiers, list) and tiers:
-        for tier in tiers:
-            if not isinstance(tier, dict) or tier.get("fee_rate") is None:
+def _evaluate_satellite_exit(
+    position: dict, preview: dict, today: date, *, market: dict,
+) -> tuple[dict, dict, str | None]:
+    """Separate the market trigger from its verified redemption quantity."""
+    signal = evaluate_satellite_position_lifecycle(
+        **market, holding_days=30, require_net_gain_evidence_for_harvest=True,
+    )
+    if signal["action"] == "hold":
+        return signal, {}, None
+    if not preview:
+        return signal, {}, "缺少当次渠道批次和费率证据"
+
+    try:
+        total = Decimal(str(position["shares"]))
+        available = Decimal(preview["confirmed_available_units"])
+        cap = Decimal(preview["maximum_redemption_units"])
+        raw_nav_date = preview["nav_date"]
+        nav_date = datetime.strptime(raw_nav_date, "%Y%m%d").date() if len(raw_nav_date) == 8 else date.fromisoformat(raw_nav_date)
+        if (
+            not all(x.is_finite() and x > 0 for x in (total, available, cap))
+            or not 0 < available <= total
+            or not 0 <= (today - nav_date).days <= 7
+            or (position.get("nav_date") and nav_date.isoformat() != position["nav_date"])
+        ):
+            raise ValueError("preview does not reconcile with the snapshot")
+
+        def price(target, days, rate=None):
+            return estimate_redeem_fifo(
+                preview, confirmed_available_units=available, target_units=min(target, cap),
+                minimum_holding_days=days, maximum_lot_rate=rate,
+            )
+
+        for tier, days in ((1, 30), (2, 7)):
+            settings = f"tier{tier}"
+            if (
+                market["runup_60d_pct"] < market[f"{settings}_runup_min_pct"]
+                or market["current_rsi_13"] < market[f"{settings}_rsi_min"]
+            ):
                 continue
-            lo = int(tier.get("min_holding_days_inclusive") or 0)
-            hi = tier.get("max_holding_days_exclusive")
-            if holding_days >= lo and (hi is None or holding_days < int(hi)):
-                return float(tier["fee_rate"])
-    if fee_rule.get("zero_redemption_fee_min_holding_days") is not None:
-        zero_days = int(fee_rule["zero_redemption_fee_min_holding_days"])
-        if holding_days >= zero_days:
-            return 0.0
-        if holding_days >= 7:
-            return 0.005
-        return 0.015
-    return None
+            rate = Decimal(str(market[f"{settings}_max_fee_rate"]))
+            gain = Decimal(str(market[f"{settings}_min_net_gain_pct"]))
+            estimate = price(total / 2, days, rate)
+            if estimate["units"] <= 0 or estimate["net_gain_pct"] is None or estimate["net_gain_pct"] < gain:
+                continue
+            action = "tier1_fee_free_half_harvest" if tier == 1 else "tier2_extreme_surge_half_harvest"
+            if (total - estimate["units"]) * Decimal(preview["nav"]) < Decimal("150"):
+                full = price(total, days, rate)
+                if full["units"] == total and full["net_gain_pct"] is not None and full["net_gain_pct"] >= gain:
+                    estimate, action = full, "tail_cleanup_full_redeem"
+            return {**signal, "action": action, "should_redeem": True}, estimate, None
 
-
-def _estimate_holding_days(fund_code: str, portfolios: list[dict], today: date) -> int:
-    """Estimate holding days of confirmed shares from archived trade logs & snapshots."""
-    earliest_seen: date | None = None
-    latest_buy_confirm: date | None = None
-    for snap in reversed(portfolios):
-        as_of_str = str(snap.get("as_of") or "")[:10]
-        try:
-            snap_dt = date.fromisoformat(as_of_str)
-        except ValueError:
-            continue
-        for pos in snap.get("positions", []):
-            if pos.get("fund_code") == fund_code and float(pos.get("market_value") or 0) > 0:
-                if earliest_seen is None or snap_dt < earliest_seen:
-                    earliest_seen = snap_dt
-        tr = snap.get("trade_reconciliation") or {}
-        for order in tr.get("recent_orders", []):
-            if order.get("fund_code") == fund_code and order.get("trade_type") in {"buy", "aip"}:
-                status = str(order.get("status") or "").lower()
-                if status not in {"confirmed", "确认成功"}:
-                    continue
-                c_str = str(order.get("confirm_date") or "")[:10]
-                try:
-                    c_dt = date.fromisoformat(c_str)
-                    if c_dt <= today and (latest_buy_confirm is None or c_dt > latest_buy_confirm):
-                        latest_buy_confirm = c_dt
-                except ValueError:
-                    pass
-    ref = latest_buy_confirm or earliest_seen
-    if ref is None:
-        return 30
-    return max(0, (today - ref).days)
-
-
-def _estimate_position_lot_metrics(
-    fund_code: str,
-    pos: dict,
-    portfolios: list[dict],
-    fee_rule: dict | None,
-    today: date,
-) -> dict:
-    """Compute holding days, redemption fee rate, and net floating gain % from position & trade evidence."""
-    if pos.get("holding_days") is not None:
-        hold_days = max(0, int(pos["holding_days"]))
-    else:
-        hold_days = _estimate_holding_days(fund_code, portfolios, today)
-
-    fee_rate = _lookup_redemption_fee_rate(fee_rule, hold_days)
-    if fee_rate is None:
-        fee_rate = 0.0 if hold_days >= 30 else (0.005 if hold_days >= 7 else 0.015)
-
-    net_gain_pct: float | None = None
-    gross_gain_pct: float | None = None
-    val = float(pos.get("market_value") or 0.0)
-    if pos.get("net_gain_pct") is not None:
-        net_gain_pct = round(float(pos["net_gain_pct"]), 4)
-        gross_gain_pct = net_gain_pct
-    elif pos.get("holding_income") is not None and val > 0.0:
-        inc = float(pos["holding_income"])
-        cost = val - inc
-        if cost > 0.0:
-            gross_return = inc / cost
-            net_return = (1.0 + gross_return) * (1.0 - float(fee_rate)) - 1.0
-            gross_gain_pct = round(gross_return * 100.0, 4)
-            net_gain_pct = round(net_return * 100.0, 4)
-    elif pos.get("holding_income_rate") is not None:
-        gross_return = float(pos["holding_income_rate"])
-        net_return = (1.0 + gross_return) * (1.0 - float(fee_rate)) - 1.0
-        gross_gain_pct = round(gross_return * 100.0, 4)
-        net_gain_pct = round(net_return * 100.0, 4)
-
-    return {
-        "holding_days": hold_days,
-        "redemption_fee_rate": round(float(fee_rate), 6),
-        "gross_gain_pct": gross_gain_pct,
-        "net_gain_pct": net_gain_pct,
-    }
+        if signal["should_redeem"]:
+            estimate = price(total, 30)
+            if estimate["units"] > 0:
+                return signal, estimate, None
+            return signal, {}, "符合持有期的份额不足，或渠道最低份额限制不允许本次赎回"
+        return signal, {}, "符合门槛的份额、费率或批次成本不足以核实止盈"
+    except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):
+        return signal, {}, "渠道批次、可用份额或净值与当次快照不一致"
 
 
 _PENDING_ORDER_STATUSES = {
@@ -615,6 +577,8 @@ def evaluate_daily_kernel_6211(
     persist: bool = True,
     require_current_account_snapshot: bool = False,
     account_refresh_error: str | None = None,
+    redemption_snapshot_id: str | None = None,
+    redemption_previews: dict | None = None,
 ) -> dict:
     """Run the full 6211 v2.1 daily operational kernel against local data & holdings."""
     now = now or datetime.now(TZ)
@@ -660,6 +624,11 @@ def evaluate_daily_kernel_6211(
 
     portfolios = dashboard.portfolios()
     latest_snap = portfolios[0] if portfolios else {}
+    lot_previews = (
+        redemption_previews or {}
+        if redemption_snapshot_id and redemption_snapshot_id == latest_snap.get("id")
+        else {}
+    )
     snap_as_of = str(latest_snap.get("as_of") or "")
     snap_cash = float(latest_snap.get("cash") or 0.0)
     fund_value = float(latest_snap.get("total_fund_value") or 0.0)
@@ -818,8 +787,6 @@ def evaluate_daily_kernel_6211(
     # --- RULE 2: Held Satellite v2.3 MA20 Trailing Profit Lock & 30d Breakdown Stop ---
     harvested_map = runtime_state.get("harvested_satellites", {})
     route_by_code = {r["fund_code"]: r for r in sat_data.get("candidate_routes", [])}
-    fee_catalog = dashboard.json("config/fund_fee_rules_v1.json", {})
-    fee_by_code = {item["fund_code"]: item for item in fee_catalog.get("funds", []) if isinstance(item, dict)}
     held_sat_tracking: list[dict] = []
     v23_exit_enabled = bool(runtime_policy.get("v2_3_ma20_trailing_and_30d_stop", True))
 
@@ -829,13 +796,7 @@ def evaluate_daily_kernel_6211(
         if val <= 10.0:
             continue
         route = route_by_code.get(code, {})
-        fee_rule = fee_by_code.get(code) or route.get("fee_rule")
-        lot_info = _estimate_position_lot_metrics(code, pos, portfolios, fee_rule, today)
-        if code in pending_buy_sat_codes:
-            # A combined market value cannot establish fees or returns for confirmed shares.
-            lot_info["redemption_fee_rate"] = None
-            lot_info["net_gain_pct"] = None
-        hold_days = lot_info["holding_days"]
+        preview = lot_previews.get(code, {})
         has_harvested = bool(harvested_map.get(code, False))
 
         pts = [p for p in dashboard.series(code) if str(p.get("nav_date") or "") <= today.isoformat()]
@@ -867,9 +828,9 @@ def evaluate_daily_kernel_6211(
                 "fund_name": pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code,
                 "market_value_cny": round(val, 2),
                 "weight_pct": round(val / denom * 100, 2),
-                "holding_days_est": hold_days,
-                "net_gain_pct": lot_info["net_gain_pct"],
-                "redemption_fee_rate": lot_info["redemption_fee_rate"],
+                "holding_days_est": None,
+                "net_gain_pct": None,
+                "redemption_fee_rate": None,
                 "rsi_13": None,
                 "runup_60d_pct": None,
                 "above_ma20": None,
@@ -894,8 +855,7 @@ def evaluate_daily_kernel_6211(
         vol_200 = float(own_sig["vol_200d_pct"]) / 100.0
         ret_200 = float(own_sig["ret_200d_pct"]) / 100.0
 
-        life = evaluate_satellite_position_lifecycle(
-            holding_days=hold_days,
+        market = dict(
             position_value_cny=val,
             runup_60d_pct=runup_60_pct,
             current_rsi_13=cur_rsi,
@@ -916,51 +876,53 @@ def evaluate_daily_kernel_6211(
             tier2_max_fee_rate=0.005,
             enable_ma20_trailing_lock_from_15pct=v23_exit_enabled,
             enable_unharvested_30d_breakdown_stop=v23_exit_enabled,
-            net_gain_pct=lot_info["net_gain_pct"],
-            redemption_fee_rate=lot_info["redemption_fee_rate"],
-            require_net_gain_evidence_for_harvest=True,
         )
+        life, estimate, block_reason = _evaluate_satellite_exit(pos, preview, today, market=market)
+        fund_name = pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code
+        units = estimate.get("units")
+        net_gain = estimate.get("net_gain_pct")
         held_sat_tracking.append({
             "fund_code": code,
-            "fund_name": pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code,
+            "fund_name": fund_name,
             "market_value_cny": round(val, 2),
             "weight_pct": round(val / denom * 100, 2),
-            "holding_days_est": hold_days,
+            "holding_days_est": None,
             "rsi_13": cur_rsi,
             "runup_60d_pct": runup_60_pct,
-            "net_gain_pct": lot_info["net_gain_pct"],
-            "redemption_fee_rate": lot_info["redemption_fee_rate"],
+            "net_gain_pct": float(net_gain) if net_gain is not None else None,
             "above_ma20": cur_nav >= ma20,
             "lifecycle_action": life["action"],
-            "should_redeem": life["should_redeem"],
+            "should_redeem": units is not None,
+            "redeemable_batch_evidence": bool(preview),
+            "pending_buy": code in pending_buy_sat_codes,
         })
-        if life["action"] == "hold_missing_net_gain_evidence":
+        if block_reason:
             warnings.append({
-                "code": "held_satellite_cost_evidence_missing",
-                "message": f"真实持仓卫星 {code}（{pos.get('fund_name') or code}）达到反弹与RSI门槛，但缺失建仓成本或净收益证据，已阻断止盈建议，请人工复核账面收益。",
+                "code": "held_satellite_exit_evidence_required",
+                "message": f"{code} 触发市场复核信号。{block_reason}，本次不生成具体赎回建议。",
             })
-        if life["should_redeem"] and code in pending_buy_sat_codes:
-            warnings.append({
-                "code": "held_satellite_pending_buy_exit_review",
-                "message": f"{code} 已触发退出规则；存在待确认申购，请核对已确认份额及费用后人工复核。",
-            })
-        elif life["should_redeem"]:
-            frac = float(life["recommended_redeem_fraction"])
-            redeem_cny = round(val * frac, 2)
-            gain_label = f"，净浮动收益 {lot_info['net_gain_pct']:+.1f}%" if lot_info['net_gain_pct'] is not None else ""
-            fee_label = f"，赎回费率 {lot_info['redemption_fee_rate']*100:.2f}%" if lot_info['redemption_fee_rate'] is not None else ""
+        if units is not None:
+            frac = float(units / Decimal(str(pos["shares"])))
+            redeem_cny = float(estimate["gross_cny"])
+            fee_cny = float(estimate["fee_cny"])
+            remaining_units = Decimal(str(pos["shares"])) - units
+            pending_note = " 另有待确认申购，确认后可能重新形成持仓。" if code in pending_buy_sat_codes else ""
             instructions.append({
                 "rule_id": f"rule2_satellite_{life['action']}",
-                "priority": "P1 · 卫星止盈/清仓风控",
+                "priority": "P1 · 卫星止盈/退出风控",
                 "action": "redeem",
                 "fund_code": code,
-                "fund_name": pos.get("fund_name") or route.get("fund_name") or code,
+                "fund_name": fund_name,
                 "recommended_redeem_fraction": frac,
                 "recommended_amount_cny": redeem_cny,
+                "recommended_redeem_units": float(units),
+                "estimated_redemption_fee_cny": fee_cny,
+                "remaining_confirmed_units": float(remaining_units),
                 "funding_source": "赎回回流至活期宝 / 006932 短债",
                 "reason": (
-                    f"触发 v2.3 {life['action']}（估算持有 {hold_days} 天{gain_label}{fee_label}，60日反弹 +{runup_60_pct:.1f}%，"
-                    f"RSI13={cur_rsi:.1f}，20日回撤 -{pullback_20_pct:.1f}%，建议赎回 {int(frac*100)}% 约 ¥{redeem_cny:.2f}）。"
+                    f"触发 {life['action']}，按渠道先进先出核算，建议赎回 {units:.2f} 份，"
+                    f"约 ¥{redeem_cny:.2f}，预估赎回费 ¥{fee_cny:.2f}，"
+                    f"已确认剩余 {remaining_units:.2f} 份。{pending_note}"
                 ),
             })
 

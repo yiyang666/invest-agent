@@ -4,7 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from invest_agent.decision.kernel_6211 import (
-    _estimate_holding_days,
+    _evaluate_satellite_exit,
     _estimate_matured_bond_cny,
     _month_end_sweep_status,
     _satellite_purchase_evidence,
@@ -84,15 +84,53 @@ class Kernel6211Tests(unittest.TestCase):
                                      min(250, round(cash - 1200, 2)))
                     self.assertTrue(any('今日已有资金支持的拟新增 1 只' in reason for reason in reasons))
 
-    def test_pending_buy_does_not_restart_holding_days(self):
-        snapshots = [
-            {"as_of": "2026-12-08", "trade_reconciliation": {"recent_orders": [{
-                "fund_code": "020893", "trade_type": "buy", "status": "pending_confirmation",
-                "accept_date": "2026-12-07", "confirm_date": "2026-12-08",
-            }]}},
-            {"as_of": "2026-10-23", "positions": [{"fund_code": "020893", "market_value": 500}]},
-        ]
-        self.assertEqual(_estimate_holding_days("020893", snapshots, date(2026, 12, 8)), 46)
+    def test_exit_uses_only_verified_fifo_units_and_cost(self):
+        market = dict(
+            position_value_cny=1000, runup_60d_pct=20, current_rsi_13=60,
+            current_nav=1.1422, ma20_nav=1.2, pullback_20d_pct=7,
+            enable_ma20_trailing_lock_from_15pct=True,
+            tier1_runup_min_pct=28, tier1_rsi_min=74, tier1_min_net_gain_pct=12,
+            tier1_max_fee_rate=0.0005, tier2_runup_min_pct=35, tier2_rsi_min=78,
+            tier2_min_net_gain_pct=18, tier2_max_fee_rate=0.005,
+        )
+        today = date(2026, 12, 8)
+        old = dict(units="437.41", holding_days="48", rate_fraction="0")
+        new = dict(units="437.75", holding_days="2", rate_fraction="0.015")
+        preview = dict(nav="1.1422", nav_date="20261207", minimum_remaining_units="1",
+                       minimum_redemption_units="1", maximum_redemption_units="999999")
+        for lots, total, expected in (
+            ([old], "437.41", "437.41"),
+            ([new, old], "875.16", "437.41"),
+            ([new, {**old, "units": "20"}], "457.75", "20"),
+            ([new], "437.75", None),
+        ):
+            with self.subTest(total=total):
+                position = dict(shares=total, nav_date="2026-12-07")
+                facts = dict(preview, confirmed_available_units=total, holding_lots=lots)
+                signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=market)
+                self.assertTrue(signal["should_redeem"])
+                if expected is None:
+                    self.assertTrue(reason)
+                    self.assertFalse(estimate)
+                else:
+                    self.assertIsNone(reason)
+                    self.assertEqual(float(estimate["units"]), float(expected))
+                    self.assertEqual(float(estimate["fee_cny"]), 0)
+        position = dict(shares="875.16", nav_date="2026-12-07")
+        facts = dict(preview, confirmed_available_units="875.16", holding_lots=[old, new])
+        harvest = dict(market, runup_60d_pct=40, current_rsi_13=85, ma20_nav=1.0)
+        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest)
+        self.assertFalse(estimate)
+        self.assertIn("批次成本", reason)
+        facts["holding_lots"] = [{**old, "unit_cost": "0.8"}, new]
+        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest)
+        self.assertTrue(signal["should_redeem"])
+        self.assertEqual(float(estimate["units"]), 437.41)
+        self.assertIsNone(reason)
+        signal, estimate, reason = _evaluate_satellite_exit(position, {}, today, market=market)
+        self.assertTrue(signal["should_redeem"])
+        self.assertFalse(estimate)
+        self.assertIn("缺少", reason)
 
     def test_pending_buy_in_full_monthly_aggregate_uses_a_slot(self):
         tr = {"status": "connected", "month": "2026-10", "source": "thsfund_trade_list_read_only",
