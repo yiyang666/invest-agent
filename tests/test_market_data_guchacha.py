@@ -52,6 +52,47 @@ class GuchachaMarketDataTests(unittest.TestCase):
             policy.validate("get_market_series", {"dataset": "forex", "key": "bitcoin"})
         with self.assertRaises(ValueError):
             policy.validate("get_macro", {"indicator": "korea_margin"})
+        for tool in (
+            "get_consumption", "get_index_history", "get_national_team",
+            "get_margin_drive", "get_index_rebalance", "get_mood", "get_news",
+            "get_index_attribution",
+        ):
+            with self.subTest(tool=tool), self.assertRaises(ValueError):
+                policy.validate(tool, {})
+        for indicator in ("pmi_detail", "price_detail"):
+            with self.subTest(indicator=indicator), self.assertRaises(ValueError):
+                policy.validate("get_macro", {"indicator": indicator})
+
+    def test_schema_audit_archives_and_still_fails_on_future_drift(self) -> None:
+        policy = load_tool_policy(ROOT / "config/market_data_sync_v1.json")
+        message = {"result": {"tools": [
+            {"name": name, "inputSchema": {"type": "object"}}
+            for name in sorted(policy.enabled_tools)
+        ]}}
+        digest, _ = canonical_tools_schema_sha256(message)
+        observed_at = datetime(2026, 12, 5, 12, tzinfo=ZoneInfo("Asia/Shanghai"))
+        for drift in (False, True):
+            payload = json.loads(json.dumps(message))
+            if drift:
+                payload["result"]["tools"][0]["description"] = "unreviewed change"
+            response = RawToolResponse(
+                tool_name="tools/list", arguments={}, fetched_at=observed_at,
+                payload=json.dumps(payload).encode(), content_type="application/json",
+            )
+            with self.subTest(drift=drift), tempfile.TemporaryDirectory() as directory:
+                output = StringIO()
+                with patch("invest_agent.market_data.cli.GuchachaMcpClient") as client:
+                    client.return_value.list_tools.return_value = response
+                    with patch("invest_agent.market_data.cli.APPROVED_CANONICAL_TOOLS_SCHEMA_SHA256", digest):
+                        with redirect_stdout(output):
+                            code = main(["audit-schema", "--config",
+                                         str(ROOT / "config/market_data_sync_v1.json"),
+                                         "--raw-root", directory])
+                result = json.loads(output.getvalue())
+                self.assertEqual(code, 2 if drift else 0)
+                self.assertEqual(result["status"], "schema_drift" if drift else "schema_approved")
+                self.assertEqual(result["missing_enabled_tools"], [])
+                self.assertEqual(len(list(Path(directory).rglob("*.payload.gz"))), 1)
 
     def test_decodes_sse_and_nested_text_payload(self) -> None:
         payload = (

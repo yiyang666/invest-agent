@@ -70,7 +70,7 @@ DEFAULT_CONFIG = Path("config/market_data_sync_v1.json")
 DEFAULT_RAW_ROOT = Path("data/raw")
 DEFAULT_DATABASE = Path("data/private/invest_agent.sqlite3")
 APPROVED_CANONICAL_TOOLS_SCHEMA_SHA256 = (
-    "a0a5d1885e3f49434a23508d9d9942f117fea18ccbc53feeb391672d43d306b0"
+    "411bd34302da2a9196bff572c1fde9266c36f5be8749d163ba8c381e805ff851"
 )
 
 

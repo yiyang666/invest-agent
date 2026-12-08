@@ -1,7 +1,7 @@
 # 股叉叉 MCP 集成审查
 
 - 首次审查：2026-08-26
-- 最近更新：2026-08-30
+- 最近更新：2026-12-05
 - 官方入口与服务地址：https://guchacha.com/mcp
 - 传输：远程 Streamable HTTP，MCP协议`2025-06-18`
 - 认证：Bearer token，仅从`GUCHACHA_MCP_TOKEN`读取
@@ -10,7 +10,13 @@
 
 ## 1. 工具评审与允许列表
 
-官网和认证后的`tools/list`均返回11个工具：
+2026-12-05 对比 11 月 27 日与 12 月 4 日认证 `tools/list` 不可变归档：工具总数由12变18，新增 `get_consumption`、`get_index_history`、`get_national_team`、`get_margin_drive`、`get_index_rebalance`、`get_mood`、`get_news`，移除原本未获允许的 `get_dcf_report`。现有七个允许工具全部保留；其中 `get_macro` 仅增加 `pmi_detail/price_detail` 枚举与描述，`get_market_series` 仅更新未采集商品的描述，已有参数、必填项和允许值均未删除或改变。其余允许工具定义不变。将目录审计基线更新为 `411bd34302da2a9196bff572c1fde9266c36f5be8749d163ba8c381e805ff851`，仅认可此次已审查目录，不代表认可新增数据权限；后续任何目录变化仍失败关闭。
+
+新增七个工具、前次新增的指数归因、此次宏观细分类别继续不在项目采集允许列表内。尤其新闻AI标签、情绪周期及杠杆/现金判定不能直接成为策略信号或风险结论；若未来接入，须单独评审数据许可、单位、发布时间、覆盖率、原始归档和标准化契约。本次不修改基金池、市场作业配置、调度或凭证。
+
+2026-11-27 对比了 11 月 13 日、20 日和 27 日的认证 `tools/list` 归档。12 工具版本新增 `get_index_attribution`，其后增加可选的 `from` 参数。`get_macro` 新增 `hainan_dutyfree`，`get_market_series` 新增 `baijiu` 和 `memory_price` 可选值，描述也相应更新。已有工具、参数和枚举值均保留。周频目录审计采用 11 月 27 日确认的指纹，新增工具和数据类别仍不在采集允许列表内。
+
+初次审查时，官网和认证后的`tools/list`均返回11个工具：
 
 1. `list_datasets`
 2. `search_stocks`
