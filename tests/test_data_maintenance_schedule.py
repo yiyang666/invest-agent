@@ -17,6 +17,21 @@ TZ = ZoneInfo("Asia/Shanghai")
 
 
 class DataMaintenanceScheduleTests(unittest.TestCase):
+    def test_morning_plan_excludes_close_only_breadth_and_scopes_valuation(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as output:
+            code = main(['plan', '--morning', '--workspace-root', str(ROOT),
+                         '--state', str(Path(tmp) / 'state.json'),
+                         '--as-of', '2026-12-15T08:00:00+08:00'])
+        self.assertEqual(code, 0)
+        plan = json.loads(output.getvalue())
+        daily = next(job for job in plan['due_jobs'] if job['job_id'] == 'market_daily_series')
+        self.assertFalse(any(command.get('operation') == 'collect_guchacha_breadth'
+                             for command in daily['commands']))
+        valuation = [command['arguments'] for command in daily['commands']
+                     if command.get('tool') == 'get_index_valuation']
+        self.assertIn({'index_code': '000300'}, valuation)
+        self.assertTrue(all(arguments.get('index_code') for arguments in valuation))
+
     def test_morning_refresh_does_not_consume_nightly_portfolio_period(self):
         with tempfile.TemporaryDirectory() as tmp:
             state_path = Path(tmp) / 'state.json'
@@ -34,6 +49,9 @@ class DataMaintenanceScheduleTests(unittest.TestCase):
                                  '--as-of', '2026-11-02T08:30:00+08:00',
                                  '--output', str(Path(tmp) / 'report.json')])
                 self.assertEqual(code, 0 if status == 'complete' else 2)
+                result = json.loads((Path(tmp) / 'report.json').read_text())['jobs'][0]
+                self.assertLessEqual(result['started_at'], result['completed_at'])
+                self.assertIsNotNone(datetime.fromisoformat(result['started_at']).tzinfo)
                 self.assertEqual(state_path.read_bytes(), before)
                 evening = due_jobs(self._jobs(), json.loads(state_path.read_text()),
                                    datetime(2026, 11, 2, 23, 0, tzinfo=TZ))
@@ -53,6 +71,7 @@ class DataMaintenanceScheduleTests(unittest.TestCase):
                 "portfolio_daily",
                 "fund_data_daily",
                 "market_daily_series",
+                "market_close_breadth",
                 "market_weekly_context",
                 "market_monthly_context",
                 "market_quarterly_context",
@@ -79,23 +98,25 @@ class DataMaintenanceScheduleTests(unittest.TestCase):
         due = due_jobs(jobs, state, as_of)
         self.assertEqual(
             {job["job_id"] for job in due},
-            {"portfolio_daily", "fund_data_daily", "market_daily_series", "market_weekly_context"},
+            {"portfolio_daily", "fund_data_daily", "market_daily_series", "market_close_breadth", "market_weekly_context"},
         )
         for job in due:
             state["jobs"][job["job_id"]] = {"last_success_period": job["due_period"]}
         self.assertEqual(due_jobs(jobs, state, as_of), ())
 
-    def test_all_jobs_share_one_nightly_due_time(self) -> None:
+    def test_close_breadth_is_due_at_2300_on_weekdays(self) -> None:
         jobs = self._jobs()
-        self.assertEqual({job["local_time"] for job in jobs}, {"22:55"})
+        self.assertEqual({job["local_time"] for job in jobs}, {"23:00", "22:55"})
         state = {"schema_version": 1, "jobs": {
             "market_monthly_context": {"last_success_period": "2026-08"},
             "market_quarterly_context": {"last_success_period": "2026-Q3"},
         }}
-        self.assertEqual(due_jobs(jobs, state, datetime(2026, 8, 28, 22, 54, tzinfo=TZ)), ())
+        close = [job for job in jobs if job["job_id"] == "market_close_breadth"]
+        self.assertFalse(due_jobs(close, state, datetime(2026, 8, 28, 22, 59, tzinfo=TZ)))
+        self.assertFalse(due_jobs(close, state, datetime(2026, 8, 29, 23, 0, tzinfo=TZ)))
         due = due_jobs(jobs, state, datetime(2026, 8, 28, 23, 0, tzinfo=TZ))
         self.assertEqual({job["job_id"] for job in due},
-                         {"portfolio_daily", "fund_data_daily", "market_daily_series", "market_weekly_context"})
+                         {"portfolio_daily", "fund_data_daily", "market_daily_series", "market_close_breadth", "market_weekly_context"})
 
     def test_monthly_and_quarterly_catch_up_after_nominal_day(self) -> None:
         jobs = self._jobs()
@@ -122,7 +143,7 @@ class DataMaintenanceScheduleTests(unittest.TestCase):
                 )
             self.assertEqual(code, 0)
             payload = json.loads(output.getvalue())
-            self.assertEqual(len(payload["all_jobs"]), 6)
+            self.assertEqual(len(payload["all_jobs"]), 7)
             self.assertGreaterEqual(len(payload["due_jobs"]), 3)
             self.assertFalse((Path(directory) / "missing-state.json").exists())
 

@@ -201,7 +201,9 @@ def normalize_guchacha_breadth(
     parser = _VisibleTextParser()
     parser.feed(html)
     tokens = parser.tokens
-    if policy.upstream_label not in tokens:
+    legacy_label = policy.upstream_label in tokens
+    close_label = "沪深北全市场"
+    if not legacy_label and close_label not in tokens:
         raise ValueError("Guchacha dashboard upstream label changed")
 
     total = _integer(_token_after(tokens, "A股总数"), field="total")
@@ -243,6 +245,16 @@ def normalize_guchacha_breadth(
         raise ValueError(
             f"Guchacha dashboard snapshot is not final: {last_sync.time().isoformat()}"
         )
+    if not legacy_label:
+        # The newer card labels the exchange universe and no longer names
+        # the upstream. Require the explicit close date on the breadth card.
+        if tokens.count("全市场涨跌") != 1:
+            raise ValueError("Guchacha breadth closing card is missing or ambiguous")
+        start = tokens.index("全市场涨跌")
+        if tokens[start + 1:start + 3] != [f"{last_sync:%m-%d} 收盘", "A股总数"]:
+            raise ValueError("Guchacha breadth closing date does not match the sync date")
+        if tokens[start + 4:start + 5] != [close_label]:
+            raise ValueError("Guchacha breadth card does not identify the reviewed universe")
 
     classified = advancers + decliners + unchanged
     if total <= 0 or classified <= 0 or classified > total:
@@ -259,7 +271,7 @@ def normalize_guchacha_breadth(
     common_attributes = {
         "source_owner": policy.source_owner,
         "source_page": policy.endpoint,
-        "reported_upstream": policy.upstream_label,
+        "reported_upstream": policy.upstream_label if legacy_label else None,
         "usage_scope": policy.usage_scope,
         "universe": policy.universe,
         "denominator": "advancers + decliners + unchanged",
@@ -269,6 +281,8 @@ def normalize_guchacha_breadth(
         "provider_last_sync": last_sync.isoformat(),
         "history_semantics": "strict observations accumulate from first successful local collection",
     }
+    if not legacy_label:
+        common_attributes["reported_universe_label"] = close_label
     observations = (
         _series(suffix="listed_count", observed=last_sync, value=total_decimal, unit="count", label="全A股总数", fetched_at=fetched_at, attributes=common_attributes),
         _series(suffix="advancers", observed=last_sync, value=Decimal(advancers), unit="count", label="全A股上涨家数", fetched_at=fetched_at, attributes=common_attributes),

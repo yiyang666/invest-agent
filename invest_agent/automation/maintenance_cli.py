@@ -233,6 +233,8 @@ def _run_job(
                     "--raw-root",
                     raw_root,
                 ]
+                if job["job_id"] == "market_close_breadth":
+                    argv.append("--require-same-day")
             elif operation == "collect_jin10_quotes":
                 if arguments not in ({}, None):
                     raise ValueError("collect_jin10_quotes does not accept arguments")
@@ -333,8 +335,11 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--market-config", type=Path, default=DEFAULT_MARKET_CONFIG)
         command.add_argument("--state", type=Path, default=DEFAULT_STATE)
         command.add_argument("--as-of")
+        if name in ("plan", "run-due"):
+            command.add_argument("--morning", action="store_true")
         if name == "run-due":
             command.add_argument("--output", type=Path)
+            command.add_argument("--job-id", help="Run only the named job when due")
         if name == "run-job":
             command.add_argument("--job-id", required=True)
             command.add_argument("--output", type=Path)
@@ -355,6 +360,13 @@ def main(argv: list[str] | None = None) -> int:
         state_path = args.state if args.state.is_absolute() else root / args.state
         jobs = load_schedule_jobs(fund_config_path=fund_config, market_config_path=market_config)
         state = _load_state(state_path)
+        if getattr(args, "morning", False):
+            jobs = tuple(dict(j, local_time="08:00") for j in jobs
+                         if j["job_id"] not in {"portfolio_daily", "market_close_breadth"})
+        if args.command == "run-due" and args.job_id:
+            jobs = tuple(job for job in jobs if job["job_id"] == args.job_id)
+            if not jobs:
+                raise ValueError(f"Unknown maintenance job: {args.job_id}")
         due = due_jobs(jobs, state, as_of)
         if args.command == "plan":
             print(json.dumps({"as_of": as_of.isoformat(), "due_jobs": due, "all_jobs": jobs}, ensure_ascii=False, indent=2))
@@ -379,11 +391,17 @@ def main(argv: list[str] | None = None) -> int:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError("another data maintenance run is active") from exc
+            state = _load_state(state_path)
+            if args.command == "run-due":
+                due = due_jobs(jobs, state, as_of)
             job_results = []
             state_jobs = state["jobs"]
             assert isinstance(state_jobs, dict)
             for job in due:
+                started_at = datetime.now(ZoneInfo("Asia/Shanghai")).isoformat()
                 result = _run_job(job, root=root, as_of=as_of)
+                result["started_at"] = started_at
+                result["completed_at"] = datetime.now(ZoneInfo("Asia/Shanghai")).isoformat()
                 job_results.append(result)
                 if getattr(args, "preserve_schedule", False):
                     continue

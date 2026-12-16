@@ -302,6 +302,25 @@ class ReviewedMarketSourceTests(unittest.TestCase):
         self.assertEqual(result.quality_report.status.value, "partial")
         self.assertEqual(result.published_numeric_records, 11)
 
+    def test_guchacha_new_breadth_card_requires_matching_close_date(self) -> None:
+        fetched = datetime(2026, 8, 28, 23, tzinfo=SHANGHAI)
+        payload = self._guchacha_dashboard_payload().replace(
+            '<div>A股总数</div>'.encode(),
+            '<div>全市场涨跌</div><div>08-28 收盘</div><div>A股总数</div>'.encode(),
+        ).replace('东方财富全市场'.encode(), '沪深北全市场'.encode())
+        policy = load_guchacha_breadth_policy(ROOT / "config/market_data_sync_v1.json")
+
+        def normalize(raw):
+            return normalize_guchacha_breadth(
+                batch_id="gcc-breadth-new-card", payload=raw, policy=policy,
+                fetched_at=fetched, as_of=fetched, raw_content_sha256=hashlib.sha256(raw).hexdigest())
+
+        series = normalize(payload).numeric_observations[0]
+        self.assertIsNone(series.attributes["reported_upstream"])
+        self.assertEqual(series.attributes["reported_universe_label"], "沪深北全市场")
+        with self.assertRaisesRegex(ValueError, "closing date"):
+            normalize(payload.replace("08-28 收盘".encode(), "08-27 收盘".encode()))
+
     def test_guchacha_dashboard_breadth_rejects_incomplete_sync(self) -> None:
         fetched = datetime(2026, 8, 30, 13, tzinfo=SHANGHAI)
         payload = self._guchacha_dashboard_payload().replace(b"5554/5554", b"5554/5500")

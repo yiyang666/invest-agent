@@ -217,7 +217,6 @@
       "local_time": "22:55",
       "commands": [
         {"operation": "publish_fund_proxies", "arguments": {"history": false}},
-        {"operation": "collect_guchacha_breadth"},
         {"operation": "collect_sse_indices"},
         {"operation": "collect_cnindex_indices"},
         {"tool": "get_market_series", "arguments": {"dataset": "bond_yield", "key": "CN_2Y", "limit": 10}},
@@ -233,12 +232,25 @@
         {"tool": "get_market_series", "arguments": {"dataset": "forex", "key": "dxy", "limit": 10}},
         {"tool": "get_market_series", "arguments": {"dataset": "margin", "key": "margin_bal", "limit": 10}},
         {"tool": "get_market_series", "arguments": {"dataset": "margin", "key": "leverage_pct", "limit": 10}},
-        {"tool": "get_index_valuation", "arguments": {}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "000300"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "000688"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "399006"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "H30184"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "INX"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "NDX"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "FTSE"}},
+        {"tool": "get_index_valuation", "arguments": {"index_code": "N225"}},
         {"operation": "collect_fred", "arguments": {"series": "NASDAQCOM", "lookback_days": 14}},
         {"operation": "collect_fred", "arguments": {"series": "NASDAQ100", "lookback_days": 14}},
         {"operation": "collect_jin10_quotes"},
         {"operation": "collect_jin10_calendar"}
       ]
+    },
+    {
+      "job_id": "market_close_breadth",
+      "cadence": "business_daily",
+      "local_time": "23:00",
+      "commands": [{"operation": "collect_guchacha_breadth"}]
     },
     {
       "job_id": "market_weekly_context",

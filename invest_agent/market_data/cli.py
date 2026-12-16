@@ -218,6 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     guchacha_breadth.add_argument("--raw-root", type=Path, default=DEFAULT_RAW_ROOT)
     guchacha_breadth.add_argument("--db", type=Path, default=DEFAULT_DATABASE)
     guchacha_breadth.add_argument("--timeout-seconds", type=float, default=20.0)
+    guchacha_breadth.add_argument("--require-same-day", action="store_true")
 
     replay_guchacha_breadth = subparsers.add_parser(
         "replay-guchacha-breadth",
@@ -840,6 +841,10 @@ def main(argv: list[str] | None = None) -> int:
                 as_of=as_of,
                 raw_content_sha256=receipt.content_sha256,
             )
+            if args.require_same_day and any(
+                row.observation_date != as_of.date() for row in batch.numeric_observations
+            ):
+                raise ValueError("Guchacha dashboard has no final breadth for the current Shanghai date")
             summary, code = _published_summary(
                 MarketDataStore(args.db).publish(batch), source="Guchacha public dashboard"
             )
