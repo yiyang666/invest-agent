@@ -4,6 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from invest_agent.decision.kernel_6211 import (
+    _collect_pending_and_active_satellites,
     _evaluate_satellite_exit,
     _estimate_matured_bond_cny,
     _month_end_sweep_status,
@@ -107,7 +108,7 @@ class Kernel6211Tests(unittest.TestCase):
             with self.subTest(total=total):
                 position = dict(shares=total, nav_date="2026-12-07")
                 facts = dict(preview, confirmed_available_units=total, holding_lots=lots)
-                signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=market)
+                signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=market, signal_nav_date="2026-12-07")
                 self.assertTrue(signal["should_redeem"])
                 if expected is None:
                     self.assertTrue(reason)
@@ -119,18 +120,41 @@ class Kernel6211Tests(unittest.TestCase):
         position = dict(shares="875.16", nav_date="2026-12-07")
         facts = dict(preview, confirmed_available_units="875.16", holding_lots=[old, new])
         harvest = dict(market, runup_60d_pct=40, current_rsi_13=85, ma20_nav=1.0)
-        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest)
+        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest, signal_nav_date="2026-12-07")
         self.assertFalse(estimate)
         self.assertIn("批次成本", reason)
         facts["holding_lots"] = [{**old, "unit_cost": "0.8"}, new]
-        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest)
+        signal, estimate, reason = _evaluate_satellite_exit(position, facts, today, market=harvest, signal_nav_date="2026-12-07")
         self.assertTrue(signal["should_redeem"])
         self.assertEqual(float(estimate["units"]), 437.41)
         self.assertIsNone(reason)
-        signal, estimate, reason = _evaluate_satellite_exit(position, {}, today, market=market)
+        signal, estimate, reason = _evaluate_satellite_exit(position, {}, today, market=market, signal_nav_date="2026-12-07")
         self.assertTrue(signal["should_redeem"])
         self.assertFalse(estimate)
         self.assertIn("缺少", reason)
+        newer = dict(facts, nav="1.1926", nav_date="20261208")
+        signal, estimate, reason = _evaluate_satellite_exit(
+            dict(position, nav_date=None), newer, today, market=market, signal_nav_date="2026-12-07",
+        )
+        self.assertFalse(signal["should_redeem"])
+        self.assertFalse(estimate)
+        self.assertIn("2026-12-08", reason)
+
+    def test_older_order_without_id_cannot_override_current_trade_query(self):
+        current_order = dict(fund_code="020893", trade_type="buy", amount_cny="500",
+                             accept_date="2026-12-07", status="confirmed")
+        current = dict(source="thsfund_trade_list_read_only", start_date="2026-12-01",
+                       end_date="2026-12-09", by_fund=[], recent_orders=[current_order])
+        prior = dict(recent_orders=[
+            dict(current_order, status="pending_confirmation"),
+            dict(current_order, fund_code="016665", accept_date="2026-11-30",
+                 status="pending_confirmation"),
+        ])
+        pending, _ = _collect_pending_and_active_satellites(
+            [{"trade_reconciliation": current}, {"trade_reconciliation": prior}],
+            current, date(2026, 12, 9), {"020893": "robotics", "016665": "other"}, [],
+        )
+        self.assertEqual(pending, {"016665"})
 
     def test_pending_buy_in_full_monthly_aggregate_uses_a_slot(self):
         tr = {"status": "connected", "month": "2026-10", "source": "thsfund_trade_list_read_only",
@@ -180,12 +204,16 @@ class Kernel6211Tests(unittest.TestCase):
         from invest_agent.web.read_model import Dashboard
         root = Path(__file__).resolve().parents[1]
         snapshot = next(p for p in Dashboard(root).portfolios() if p["as_of"].startswith("2026-10-23"))
-        with patch.object(Dashboard, "portfolios", return_value=[snapshot]):
+        satellite_data = Dashboard(root).satellite_industries()
+        satellite_data["valuation_highlights"] = {"csi300_erp_pct": 6.15, "effective_rebound_min_pct": 2.0}
+        with (
+            patch.object(Dashboard, "portfolios", return_value=[snapshot]),
+            patch.object(Dashboard, "satellite_industries", return_value=satellite_data),
+        ):
             summary = evaluate_daily_kernel_6211(
                 root, persist=False, now=datetime(2026, 10, 26, 8, 30, tzinfo=ZoneInfo("Asia/Shanghai")))
         mr = summary["market_regime"]
-        # Under current local market data (ERP=6.15%), dynamic rebound gate must be 2.0%
-        self.assertGreaterEqual(mr["csi300_erp_pct"], 5.80)
+        self.assertEqual(mr["csi300_erp_pct"], 6.15)
         self.assertEqual(mr["effective_satellite_rebound_min_pct"], 2.0)
         self.assertEqual(mr["backtest_dynamic_rebound_min_pct"], 2.0)
         # Warning rebound_gate_mismatch must be completely resolved
@@ -467,9 +495,9 @@ class Kernel6211Tests(unittest.TestCase):
         from invest_agent.web.core_dca_service import CoreDcaService
         root = Path(__file__).resolve().parents[1]
         # Total assets = 100,000, single cap (9%) = 9,000.
-        # 007301 already held at 8,500 (remaining single room = 500). 007818 held at 0 (desired = 2,800).
+        # 007301 has ¥500 of single-fund room. The channel limits 007818 to ¥2,400.
         fake_snap = {
-            "as_of": "2026-10-25T23:00:00+08:00",
+            "as_of": "2026-10-24T23:00:00+08:00",
             "cash": "6000.00",
             "total_fund_value": "94000.00",
             "total_assets": "100000.00",
@@ -489,10 +517,16 @@ class Kernel6211Tests(unittest.TestCase):
 
         def fake_sat(self_dash):
             data = orig_sat(self_dash)
+            data["valuation_highlights"] = {"csi300_erp_pct": 6.15, "effective_rebound_min_pct": 2.0}
             for r in data["candidate_routes"]:
                 if r["fund_code"] in {"007301", "007818"}:
                     r["advisory_signal_allowed"] = True
-                    r["channel_verification"] = {"maximum_single_purchase_cny": 100000.0, "current": True, "status": "open"}
+                    r["channel_verification"] = {
+                        "maximum_single_purchase_cny": 100000.0,
+                        "observed_remaining_daily_capacity_cny": 2400.0 if r["fund_code"] == "007818" else 100000.0,
+                        "current": True,
+                        "status": "open",
+                    }
                     r["signal"] = {
                         **r.get("signal", {}),
                         "status": "ready",
@@ -524,7 +558,7 @@ class Kernel6211Tests(unittest.TestCase):
             )
         buys = {i["fund_code"]: i["recommended_amount_cny"] for i in summary["instructions"] if i["action"] == "buy"}
         self.assertEqual(buys.get("007301"), 500.0)
-        self.assertEqual(buys.get("007818"), 2800.0)
+        self.assertEqual(buys.get("007818"), 2400.0)
 
     def test_issue5_exit_thresholds_match_v233_spec_and_require_real_net_gain(self):
         from invest_agent.strategies.cashflow_6211 import evaluate_satellite_position_lifecycle

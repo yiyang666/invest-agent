@@ -278,23 +278,29 @@ def _remaining_month_schedule(today: date, plans: list[dict], today_orders: list
 
 
 def _evaluate_satellite_exit(
-    position: dict, preview: dict, today: date, *, market: dict,
+    position: dict, preview: dict, today: date, *, market: dict, signal_nav_date: str,
 ) -> tuple[dict, dict, str | None]:
     """Separate the market trigger from its verified redemption quantity."""
     signal = evaluate_satellite_position_lifecycle(
         **market, holding_days=30, require_net_gain_evidence_for_harvest=True,
     )
-    if signal["action"] == "hold":
-        return signal, {}, None
     if not preview:
-        return signal, {}, "缺少当次渠道批次和费率证据"
+        return signal, {}, None if signal["action"] == "hold" else "缺少当次渠道批次和费率证据"
 
     try:
+        raw_nav_date = preview["nav_date"]
+        nav_date = datetime.strptime(raw_nav_date, "%Y%m%d").date() if len(raw_nav_date) == 8 else date.fromisoformat(raw_nav_date)
+        if nav_date.isoformat() != signal_nav_date:
+            return (
+                {**signal, "action": "monitoring_blocked_nav_date_mismatch", "should_redeem": False},
+                {},
+                f"策略净值日 {signal_nav_date} 与渠道赎回净值日 {nav_date.isoformat()} 不一致，请同步净值后重算",
+            )
+        if signal["action"] == "hold":
+            return signal, {}, None
         total = Decimal(str(position["shares"]))
         available = Decimal(preview["confirmed_available_units"])
         cap = Decimal(preview["maximum_redemption_units"])
-        raw_nav_date = preview["nav_date"]
-        nav_date = datetime.strptime(raw_nav_date, "%Y%m%d").date() if len(raw_nav_date) == 8 else date.fromisoformat(raw_nav_date)
         if (
             not all(x.is_finite() and x > 0 for x in (total, available, cap))
             or not 0 < available <= total
@@ -414,6 +420,15 @@ def _collect_pending_and_active_satellites(
     if isinstance(tr, dict) and (not snapshots_to_scan or snapshots_to_scan[0].get("trade_reconciliation") is not tr):
         snapshots_to_scan.insert(0, {"trade_reconciliation": tr})
 
+    covered_dates = None
+    if tr.get("source") == "thsfund_trade_list_read_only" and isinstance(tr.get("by_fund"), list):
+        try:
+            start = date.fromisoformat(str(tr.get("start_date")))
+            end = date.fromisoformat(str(tr.get("end_date")))
+            if start <= end <= today:
+                covered_dates = (start, end)
+        except ValueError:
+            pass
     resolved_order_ids: set[str] = set()
     for snap in snapshots_to_scan:
         snap_tr = snap.get("trade_reconciliation") if isinstance(snap, dict) else None
@@ -459,6 +474,13 @@ def _collect_pending_and_active_satellites(
                 try:
                     dt = date.fromisoformat(dt_str)
                     if not (0 <= (today - dt).days <= 15):
+                        continue
+                    # The newest full trade query supersedes old snapshots in
+                    # its date range, including orders whose IDs were redacted.
+                    if (
+                        covered_dates and snap_tr is not tr and o.get("accept_date")
+                        and covered_dates[0] <= dt <= covered_dates[1]
+                    ):
                         continue
                 except ValueError:
                     pass
@@ -577,6 +599,7 @@ def evaluate_daily_kernel_6211(
     persist: bool = True,
     require_current_account_snapshot: bool = False,
     account_refresh_error: str | None = None,
+    maintenance_error: str | None = None,
     redemption_snapshot_id: str | None = None,
     redemption_previews: dict | None = None,
 ) -> dict:
@@ -701,6 +724,8 @@ def evaluate_daily_kernel_6211(
             account_refresh_error = account_refresh_error or "早盘未取得当日账户快照；旧快照仅供参考，暂停生成操作建议。"
         elif latest_snap.get("quality_status") != "pass":
             account_refresh_error = account_refresh_error or "当日账户采集不完整，暂停生成操作建议，请核对钱包及持仓。"
+    if maintenance_error:
+        trade_evidence_error = maintenance_error
     if account_refresh_error:
         trade_evidence_error = account_refresh_error
     month_sat_triggered_themes = {theme_map[c] for c in month_sat_triggered_codes}
@@ -877,7 +902,9 @@ def evaluate_daily_kernel_6211(
             enable_ma20_trailing_lock_from_15pct=v23_exit_enabled,
             enable_unharvested_30d_breakdown_stop=v23_exit_enabled,
         )
-        life, estimate, block_reason = _evaluate_satellite_exit(pos, preview, today, market=market)
+        life, estimate, block_reason = _evaluate_satellite_exit(
+            pos, preview, today, market=market, signal_nav_date=own_sig["nav_date"],
+        )
         fund_name = pos.get("fund_name") or route.get("fund_name") or funds_meta.get(code, {}).get("name") or code
         units = estimate.get("units")
         net_gain = estimate.get("net_gain_pct")
@@ -893,13 +920,16 @@ def evaluate_daily_kernel_6211(
             "above_ma20": cur_nav >= ma20,
             "lifecycle_action": life["action"],
             "should_redeem": units is not None,
+            "signal_nav_date": own_sig["nav_date"],
+            "channel_redeem_nav_date": preview.get("nav_date"),
             "redeemable_batch_evidence": bool(preview),
             "pending_buy": code in pending_buy_sat_codes,
         })
         if block_reason:
+            nav_mismatch = life["action"] == "monitoring_blocked_nav_date_mismatch"
             warnings.append({
-                "code": "held_satellite_exit_evidence_required",
-                "message": f"{code} 触发市场复核信号。{block_reason}，本次不生成具体赎回建议。",
+                "code": "held_satellite_nav_date_mismatch" if nav_mismatch else "held_satellite_exit_evidence_required",
+                "message": f"{code}：{block_reason}，本次不生成具体赎回建议。",
             })
         if units is not None:
             frac = float(units / Decimal(str(pos["shares"])))
@@ -1051,7 +1081,7 @@ def evaluate_daily_kernel_6211(
         if trade_evidence_error:
             eliminated_candidates.append({
                 "fund_code": cand["fund_code"], "fund_name": cand["fund_name"], "score": cand["score"],
-                "filter_reason": "账户或当月流水未通过核验，暂停操作建议；本候选未占用新增持仓名额",
+                "filter_reason": f"{trade_evidence_error}；本候选未占用新增持仓名额",
             })
             continue
         th = cand["theme_key"]

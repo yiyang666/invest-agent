@@ -465,7 +465,7 @@ function rulesPanel(){
   const addProtection=s.objective_right_side_trend_protection?.forbid_adding_to_any_existing_position_below_ma20?'任何已有持仓在MA20下方均不补仓。':'持仓已达5%且在MA20下方时不补仓。';
   const exitText=p.four_in_one_exit?`涨幅 ≥${v(x.ma20_trailing_profit_lock_arm_runup_pct)}% 后启用MA20跟踪保护，跌破MA20且近20日回撤 ≥${v(x.ma20_trailing_profit_lock_pullback_min_pct)}% 时核验退出；未止盈仓位持有满30天、跌破MA20且回撤 ≥${v(x.unharvested_30d_downtrend_ma20_breakdown_pullback_min_pct)}% 时核验止损。`:`止盈后跌破MA20且近20日回撤 ≥${v(x.post_harvest_ma20_breakdown_pullback_min_pct)}% 时核验退出。`;
   const mismatch=(kernelJournal.summary||data?.kernel_6211)?.warnings?.filter(w=>w.code==='rebound_gate_mismatch')||[];
-  const body=`<p><strong>${esc(trial.strategy_id||'cashflow_6211')}@${esc(trial.version||'未载入')}</strong> · ${trial.registered?'已登记人工试运行':'登记状态待核对'}。核心由同花顺定投，主动申赎由你手动执行。</p>
+  const body=`<p><strong>6211 运行配置 v${esc(data?.strategies?.runtime_6211_version||'未知')}</strong> · 登记规格 v${esc(trial.version||'未载入')} · ${trial.registered?'已登记人工试运行':'登记状态待核对'}。核心由同花顺定投，主动申赎由你手动执行。</p>
     ${Object.keys(r).length?table(['部分','当前机器规格'],[
       `<tr><td><strong>核心定投</strong></td><td>目标 ${v(a.core)}%；${allocation||'分配未记载'}。日/周/月计划以本页定投登记簿和渠道实际扣款为准，登记不会修改同花顺。</td></tr>`,
       `<tr><td><strong>现金与短债</strong></td><td>月度总现金流研究假设 ¥${v(c.monthly_total_cashflow_cny)}；常设钱包缓冲目标 ¥${v(c.wallet_buffer_target_cny)}，用于月末归集时保留流动性。盘中可用于策略信号，核心剩余定投预留单独保护。006932 短债区间 ${band(a.bond_band)}%，月末归集闲置现金与回款；需提取时优先核对持有满30天的份额。</td></tr>`,
