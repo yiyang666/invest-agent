@@ -60,8 +60,13 @@ STRATEGIES = {
 JOB_NAMES = {
     "portfolio_daily": "每日持仓快照", "fund_data_daily": "基金净值",
     "market_daily_series": "每日市场背景", "market_weekly_context": "每周估值与拥挤度",
+    "market_close_breadth": "盘后 A 股宽度",
     "market_monthly_context": "每月宏观与权重", "market_quarterly_context": "每季宏观",
     "market_context_bootstrap": "历史数据初始化",
+    "morning_window": "早盘时间检查", "morning_collection": "早盘数据采集",
+    "nav_check": "净值与市场日更核验", "morning_kernel": "内核与清单核验",
+    "market_news": "收盘快讯", "market_commentary": "DeepSeek 规则与市场解读",
+    "brief_validation": "早报校验", "brief_delivery": "飞书早报发送",
 }
 MARKET_INDEX_SPECS = (
     ("000001", "上证指数", "中国", ("sse",)),
@@ -376,7 +381,9 @@ class Dashboard:
                           "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
         items.sort(key=lambda x: (not x["is_benchmark"], not x["registered"], x["name"],
                                   tuple(-int(part) for part in (x["version"] or "0.0.0").split("."))))
+        runtime_policy = self.json("config/6211_runtime_policy_v1.json", {})
         return {"items": items, "registry_valid": registry_valid,
+                "runtime_6211_version": runtime_policy.get("strategy_version"),
                 "execution_status": "未登记实盘执行策略", "benchmark": "dca_baseline@1.5.0"}
 
     def maintenance(self):
@@ -386,19 +393,59 @@ class Dashboard:
         if not any(j["id"] == "portfolio_daily" for j in jobs):
             jobs.insert(0, {"id": "portfolio_daily", "name": "每日持仓快照", "last_status": "not_run"})
         reports = []
-        for path in sorted((self.root / "data/private/automation").glob("data-maintenance-2*.json"), reverse=True)[:14]:
+        days = {}
+        day_starts = {}
+        base = self.root / "data/private/automation"
+        paths = [*base.glob("data-maintenance-2*.json"), *base.glob("morning-run-2*.json")]
+        for path in sorted(paths, key=lambda p: p.stem.rsplit("-", 1)[-1], reverse=True):
             data = json.loads(path.read_text())
             report = {k: data.get(k) for k in ("run_at", "status", "due_job_count", "completed_job_count", "failed_job_count")}
             report["jobs"] = []
             for job in data.get("jobs", []):
-                row = {"name": JOB_NAMES.get(job["job_id"], job["job_id"]), "status": job["status"]}
+                started_at = job.get("started_at") or data.get("run_at", "")
+                day = started_at[:10]
+                if day not in days and len(days) >= 30:
+                    continue
+                row = {"id": job["job_id"], "name": JOB_NAMES.get(job["job_id"], job["job_id"]),
+                       "status": job["status"], "started_at": started_at,
+                       "completed_at": job.get("completed_at"),
+                       "time_source": "job" if job.get("started_at") else "legacy_report"}
                 for result in job.get("results", []):
                     summary = result.get("result", {})
                     if isinstance(summary, dict) and isinstance(summary.get("summary"), dict):
                         row["summary"] = {k: summary["summary"].get(k) for k in ("fund_count", "published", "rejected", "errors", "stale")}
                 report["jobs"].append(row)
-            reports.append(report)
-        return {"jobs": jobs, "reports": reports}
+                days.setdefault(day, []).append(row)
+                run_at = report.get("run_at") or started_at
+                if run_at[:10] != day:
+                    run_at = started_at
+                day_starts[day] = min(day_starts.get(day, run_at), run_at)
+            if path.name.startswith("data-maintenance-"):
+                reports.append(report)
+        latest = {job['id']: job for job in jobs}
+        for rows in days.values():
+            for row in rows:
+                entry = latest.setdefault(row['id'], dict(id=row['id'], name=row['name']))
+                if row['started_at'] >= (entry.get('last_attempt_at') or ''):
+                    entry.update(last_attempt_at=row['started_at'], last_status=row['status'])
+                if row['status'] == 'complete' and not entry.get('last_success_period'):
+                    entry['last_success_period'] = row['started_at'][:10]
+        jobs = list(latest.values())
+        history = []
+        for day, rows in sorted(days.items(), reverse=True):
+            due = [row for row in rows if row["status"] not in {
+                "already_attempted", "outside_window", "preview", "no_evidence",
+            }]
+            completed = sum(row["status"] == "complete" for row in due)
+            active = sum(row["status"] == "running" for row in due)
+            status = ("abnormal" if completed + active < len(due) else "running" if active
+                      else "normal" if due else "skipped")
+            history.append({
+                "date": day, "run_at": day_starts[day], "completed_job_count": completed,
+                "due_job_count": len(due), "status": status,
+                "jobs": sorted(rows, key=lambda row: row["started_at"]),
+            })
+        return {"jobs": jobs, "reports": reports[:14], "history": history}
 
     def market_indices(self):
         rows = self.rows("""

@@ -143,6 +143,7 @@ def main() -> None:
     parser.add_argument("--pending-topup", type=float, default=None, help="Record/override uncaptured wallet recharge (CNY)")
     parser.add_argument("--target-buffer", type=float, default=None, help="Record/override target wallet buffer in CNY (default: 1200.0)")
     parser.add_argument("--output", type=Path, default=None, help="Optional path to write JSON report")
+    parser.add_argument("--block-stale-data", action="store_true")
     args = parser.parse_args()
 
     refresh_error = refresh_morning_account(ROOT)
@@ -158,6 +159,7 @@ def main() -> None:
         persist=True,
         require_current_account_snapshot=True,
         account_refresh_error=refresh_error,
+        maintenance_error="早盘数据未通过核验，详见网页维护记录" if args.block_stale_data else None,
     )
 
     out_path = args.output or (ROOT / "data/private/automation" / f"kernel-6211-{summary['date']}.json")

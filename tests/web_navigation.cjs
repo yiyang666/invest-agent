@@ -8,6 +8,12 @@ vm.runInContext(read('core-dca.js'),context);
 const originalMount=vm.runInContext('coreDcaMount',context);
 vm.runInContext(read('app.js').replace('route();load();setInterval(checkForUpdates,VERSION_CHECK_MS);',''),context);
 vm.runInContext(`data={funds:[],portfolios:[],trial_6211:{version:'2.3.3'},market_indices:[],strategies:{items:[],registry_valid:true},maintenance:{jobs:[],reports:[]}};coreDcaMount=()=>{};loadIntegrationStatus=()=>{};loadAijijinStatus=()=>{};loadAccessInfo=()=>{};`,context);
+vm.runInContext(`data.maintenance.history=[{date:'2026-12-14',run_at:'2026-12-14T08:00:00+08:00',completed_job_count:1,due_job_count:2,status:'abnormal',jobs:[{name:'基金净值',status:'complete',started_at:'2026-12-14T10:15:33+08:00',completed_at:'2026-12-14T10:16:00+08:00',time_source:'job'},{name:'每日持仓快照',status:'failed',started_at:'2026-12-14T08:30:00+08:00',time_source:'legacy_report'}]}]`,context);
+const maintenanceHtml=vm.runInContext('updates()',context);
+assert.match(maintenanceHtml,/<details class="maintenance-day">\s*<summary>/);
+assert.match(maintenanceHtml,/<progress value="1" max="2"/);
+for(const label of ['2026-12-14','基金净值','每日持仓快照','开始于 08:00:00','作业完成 <strong>1 / 2','异常','失败']) assert.ok(maintenanceHtml.includes(label));
+for(const label of ['开始时间','结束时间','10:15:33','10:16:00','08:30:00']) assert.ok(!maintenanceHtml.includes(label));
 for(const [hash,page,viewKey,view] of [
  ['holdings','funds','fundsView','holdings'],['funds','funds','fundsView','watch'],
  ['strategies','core_dca','strategyView','library'],['core_dca','core_dca','strategyView','today'],
